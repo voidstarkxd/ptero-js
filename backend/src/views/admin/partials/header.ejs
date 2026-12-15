@@ -27,21 +27,16 @@
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/ionicons/2.0.1/css/ionicons.min.css">
         <style>
-            /* Authentic Pterodactyl Dark-Accented AdminLTE Polish */
-            .skin-blue .main-header .logo { background-color: #161d26; font-weight: 700; letter-spacing: 0.02em; }
-            .skin-blue .main-header .logo:hover { background-color: #11171f; }
-            .skin-blue .main-header .navbar { background-color: #1b2430; border-bottom: 1px solid rgba(148,163,184,0.14); }
-            .skin-blue .main-sidebar, .skin-blue .left-side { background-color: #161d26; }
-            .skin-blue .sidebar-menu > li.header { background: #11171f; color: #64748b; font-size: 11px; letter-spacing: 0.08em; }
-            .skin-blue .sidebar-menu > li.active > a { border-left-color: #38bdf8; background: #1e293b; color: #f8fafc; }
-            .skin-blue .sidebar-menu > li:hover > a { background: #1e293b; color: #f8fafc; }
-            .box { border-radius: 6px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
-            .info-box { border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
-            .ptero-heartbeat { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-            .ptero-heartbeat.online { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,0.22); }
-            .ptero-heartbeat.offline { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.22); }
-            .ptero-heartbeat.checking { background: #f59e0b; }
-            .nav-tabs-custom > .nav-tabs > li.active { border-top-color: #38bdf8; }
+            /* Official Pterodactyl AdminLTE Dark Slate Sidebar Styling */
+            .skin-blue .main-header .logo { background-color: #1d242b; color: #f1f5f9; font-weight: 700; }
+            .skin-blue .main-header .logo:hover { background-color: #171d23; }
+            .skin-blue .main-header .navbar { background-color: #222d32; border-bottom: 1px solid rgba(148,163,184,0.12); }
+            .skin-blue .main-sidebar, .skin-blue .left-side { background-color: #1d242b; }
+            .skin-blue .sidebar-menu > li.header { background: #161c22; color: #7f8c9a; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+            .skin-blue .sidebar-menu > li > a { color: #b8c7ce; border-left: 3px solid transparent; }
+            .skin-blue .sidebar-menu > li:hover > a,
+            .skin-blue .sidebar-menu > li.active > a { background: #222d32; color: #ffffff; border-left-color: #3c8dbc; }
+            .nav-tabs-custom > .nav-tabs > li.active { border-top-color: #3c8dbc; }
         </style>
         <% if (typeof activeTheme !== 'undefined' && activeTheme && activeTheme.adminCssUrl) { %>
         <link rel="stylesheet" href="<%= activeTheme.adminCssUrl %>" data-ptero-theme-style="<%= activeTheme.id %>">
@@ -88,17 +83,10 @@
                         <li class="<%= activeNav === 'settings' ? 'active' : '' %>">
                             <a href="/admin/settings"><i class="fa fa-wrench"></i> <span>Settings</span></a>
                         </li>
-                        <li class="<%= activeNav === 'browser' ? 'active' : '' %>">
-                            <a href="/admin/browser"><i class="fa fa-shopping-bag"></i> <span>Store &amp; Extensions</span></a>
-                        </li>
-                        <% if (typeof playitEnabled !== 'undefined' && playitEnabled) { %>
-                        <li class="<%= activeNav === 'playit' ? 'active' : '' %>">
-                            <a href="/admin/playit"><i class="fa fa-plug"></i> <span>Playit.gg</span></a>
-                        </li>
-                        <% } %>
                         <li class="<%= activeNav === 'api' ? 'active' : '' %>">
                             <a href="/admin/api"><i class="fa fa-gamepad"></i> <span>Application API</span></a>
                         </li>
+
                         <li class="header">MANAGEMENT</li>
                         <li class="<%= activeNav === 'databases' ? 'active' : '' %>">
                             <a href="/admin/databases"><i class="fa fa-database"></i> <span>Databases</span></a>
@@ -109,21 +97,31 @@
                         <li class="<%= activeNav === 'nodes' ? 'active' : '' %>">
                             <a href="/admin/nodes"><i class="fa fa-sitemap"></i> <span>Nodes</span></a>
                         </li>
-                        <li class="<%= activeNav === 'allocations' ? 'active' : '' %>">
-                            <a href="/admin/allocations"><i class="fa fa-plug"></i> <span>Allocations</span></a>
-                        </li>
                         <li class="<%= activeNav === 'servers' ? 'active' : '' %>">
                             <a href="/admin/servers"><i class="fa fa-server"></i> <span>Servers</span></a>
                         </li>
                         <li class="<%= activeNav === 'users' ? 'active' : '' %>">
                             <a href="/admin/users"><i class="fa fa-users"></i> <span>Users</span></a>
                         </li>
+
                         <li class="header">SERVICE MANAGEMENT</li>
+                        <li class="<%= activeNav === 'mounts' ? 'active' : '' %>">
+                            <a href="/admin/mounts"><i class="fa fa-magic"></i> <span>Mounts</span></a>
+                        </li>
                         <li class="<%= activeNav === 'nests' ? 'active' : '' %>">
                             <a href="/admin/nests"><i class="fa fa-th-large"></i> <span>Nests</span></a>
                         </li>
+
+                        <li class="header">EXTENSIONS</li>
+                        <li class="<%= activeNav === 'browser' ? 'active' : '' %>">
+                            <a href="/admin/browser"><i class="fa fa-puzzle-piece"></i> <span>Store &amp; Addons</span></a>
+                        </li>
+                        <% if (typeof playitEnabled !== 'undefined' && playitEnabled) { %>
+                        <li class="<%= activeNav === 'playit' ? 'active' : '' %>">
+                            <a href="/admin/playit"><i class="fa fa-plug"></i> <span>Playit / Tunnels</span></a>
+                        </li>
+                        <% } %>
                         <% if (typeof activeExtensions !== 'undefined' && activeExtensions && activeExtensions.adminLinks && activeExtensions.adminLinks.length > 0) { %>
-                        <li class="header">ACTIVE EXTENSIONS</li>
                             <% for (const extLink of activeExtensions.adminLinks) { %>
                         <li>
                             <a href="<%= extLink.route %>"><i class="fa fa-cube"></i> <span><%= extLink.name %></span></a>

@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { db } from '../database/connection';
 
+export type WingsNodeRecord = NodeRecord;
+
 export interface NodeRecord {
     id: number;
     uuid: string;
@@ -23,6 +25,7 @@ export interface NodeRecord {
     daemonListen: number;
     daemonSFTP: number;
     daemonBase: string;
+    is_local?: number;
     created_at?: string;
     updated_at?: string;
 }
@@ -49,10 +52,14 @@ export function getWingsWsBaseUrl(node: NodeRecord): string {
     return `${scheme}://${node.fqdn}:${port}`;
 }
 
-export function generateWingsConfigYaml(node: NodeRecord, panelUrl: string): string {
+export function generateWingsConfigYaml(node: NodeRecord, panelUrl: string, allowedMounts: string[] = []): string {
     const cleanPanelUrl = panelUrl.replace(/\/+$/, '');
     const useSsl = node.scheme === 'https' && !node.behind_proxy;
     const dataDir = node.daemonBase && node.daemonBase.startsWith('/') ? node.daemonBase : '/var/lib/pterodactyl/volumes';
+    const mountsLines =
+        allowedMounts.length > 0
+            ? ['allowed_mounts:', ...allowedMounts.map((m) => `  - '${String(m).replace(/'/g, "''")}'`)]
+            : ['allowed_mounts: []'];
 
     return [
         `debug: false`,
@@ -71,10 +78,22 @@ export function generateWingsConfigYaml(node: NodeRecord, panelUrl: string): str
         `  data: ${dataDir}`,
         `  sftp:`,
         `    bind_port: ${Number(node.daemonSFTP || 2022)}`,
-        `allowed_mounts: []`,
+        ...mountsLines,
         `remote: '${cleanPanelUrl}'`,
         ``,
     ].join('\n');
+}
+
+export async function getNodeAllowedMounts(nodeId: number): Promise<string[]> {
+    try {
+        const rows = await db.query<{ source: string }>(
+            `SELECT m.source FROM mounts m JOIN mount_node mn ON mn.mount_id = m.id WHERE mn.node_id = ? ORDER BY m.id ASC`,
+            [nodeId]
+        );
+        return rows.map((r) => r.source).filter(Boolean);
+    } catch {
+        return [];
+    }
 }
 
 export function signWingsJwt(node: NodeRecord, payload: Record<string, unknown>, expiresInSeconds = 900): string {

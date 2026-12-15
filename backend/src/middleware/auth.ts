@@ -296,6 +296,13 @@ export function requireServerAccess(requiredPermission?: string) {
             return;
         }
 
+        if (Number(server.maintenance_mode || 0) === 1 && !req.user.root_admin && req.method !== 'GET') {
+            res.status(503).json(
+                formatApiError(503, 'NodeMaintenanceException', 'This node is currently under maintenance. Server actions are temporarily disabled.')
+            );
+            return;
+        }
+
         req.server = server;
         req.serverPermissions = perms;
         next();

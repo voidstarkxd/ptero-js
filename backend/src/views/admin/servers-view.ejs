@@ -3,8 +3,9 @@
 <div class="row">
     <div class="col-md-6">
         <div class="box box-primary">
-            <div class="box-header with-border"><h3 class="box-title">Server Details & Limits</h3></div>
+            <div class="box-header with-border"><h3 class="box-title">Server Details &amp; Limits</h3></div>
             <form action="/admin/servers/view/<%= server.id %>/update" method="POST">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
                 <div class="box-body">
                     <div class="form-group"><label>Server Name</label><input type="text" name="name" class="form-control" value="<%= server.name %>" required></div>
                     <div class="form-group"><label>Description</label><textarea name="description" class="form-control" rows="2"><%= server.description || '' %></textarea></div>
@@ -51,15 +52,60 @@
                 <p><strong>Primary Allocation:</strong> <code><%= server.ip %>:<%= server.port %></code></p>
                 <hr>
                 <form action="/admin/servers/view/<%= server.id %>/reinstall" method="POST" style="display:inline-block;margin-right:8px;">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-warning btn-sm">Reinstall Server Software</button>
                 </form>
                 <form action="/admin/servers/view/<%= server.id %>/suspension" method="POST" style="display:inline-block;">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
                     <button type="submit" class="btn <%= server.status === 'suspended' ? 'btn-success' : 'btn-danger' %> btn-sm">
                         <%= server.status === 'suspended' ? 'Unsuspend Server' : 'Suspend Server' %>
                     </button>
                 </form>
             </div>
         </div>
+
+        <!-- Server Mounts Panel -->
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-magic"></i> Server Mounts</h3></div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        <tr><th>Name</th><th>Source &rarr; Target</th><th>Status</th><th class="text-right">Action</th></tr>
+                        <% const mList = typeof eligibleMounts !== 'undefined' ? eligibleMounts : []; %>
+                        <% for (const m of mList) { %>
+                        <tr>
+                            <td><strong><%= m.name %></strong></td>
+                            <td><code><%= m.source %></code> &rarr; <code><%= m.target %></code></td>
+                            <td>
+                                <% if (m.attached) { %>
+                                    <span class="label label-success">Mounted</span>
+                                <% } else { %>
+                                    <span class="label label-default">Unmounted</span>
+                                <% } %>
+                            </td>
+                            <td class="text-right">
+                                <% if (m.attached) { %>
+                                <form action="/admin/servers/view/<%= server.id %>/mounts/<%= m.id %>/detach" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-danger">Detach</button>
+                                </form>
+                                <% } else { %>
+                                <form action="/admin/servers/view/<%= server.id %>/mounts/<%= m.id %>/attach" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-success">Attach</button>
+                                </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                        <% } %>
+                        <% if (!mList.length) { %>
+                        <tr><td colspan="4" class="text-center text-muted">No eligible mounts attached to this server's Node &amp; Egg. Configure them in <a href="/admin/mounts">Admin &rarr; Mounts</a>.</td></tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="box box-danger">
             <div class="box-header with-border"><h3 class="box-title">Delete Server</h3></div>
             <div class="box-body">
@@ -67,6 +113,7 @@
             </div>
             <div class="box-footer">
                 <form action="/admin/servers/view/<%= server.id %>/delete" method="POST">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-danger btn-sm pull-right">Delete Server</button>
                 </form>
             </div>

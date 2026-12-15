@@ -1,0 +1,128 @@
+<%- include('partials/header', { title: 'Mount: ' + mount.name, activeNav: 'mounts', contentHeader: '<h1>' + mount.name + '<small>' + mount.uuid + '</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li><a href="/admin/mounts">Mounts</a></li><li class="active">' + mount.name + '</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-sm-6">
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title">Mount Details</h3></div>
+            <form action="/admin/mounts/view/<%= mount.id %>" method="POST">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="form-group">
+                        <label>Unique ID</label>
+                        <input type="text" class="form-control" value="<%= mount.uuid %>" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input type="text" name="name" class="form-control" value="<%= mount.name %>" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea name="description" rows="2" class="form-control"><%= mount.description || '' %></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Source (Host Path)</label>
+                        <input type="text" name="source" class="form-control" value="<%= mount.source %>" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Target (Container Path)</label>
+                        <input type="text" name="target" class="form-control" value="<%= mount.target %>" required>
+                    </div>
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label>Read Only</label>
+                            <div>
+                                <label class="radio-inline"><input type="radio" name="read_only" value="0" <%= !mount.read_only ? 'checked' : '' %>> False</label>
+                                <label class="radio-inline"><input type="radio" name="read_only" value="1" <%= mount.read_only ? 'checked' : '' %>> True</label>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label>User Mountable</label>
+                            <div>
+                                <label class="radio-inline"><input type="radio" name="user_mountable" value="0" <%= !mount.user_mountable ? 'checked' : '' %>> False</label>
+                                <label class="radio-inline"><input type="radio" name="user_mountable" value="1" <%= mount.user_mountable ? 'checked' : '' %>> True</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" formaction="/admin/mounts/view/<%= mount.id %>/delete" class="btn btn-danger btn-sm" onclick="return confirm('Delete this mount permanently?');">Delete</button>
+                    <button type="submit" class="btn btn-success btn-sm pull-right">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-sm-6">
+        <!-- Attached Eggs -->
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title">Eggs</h3></div>
+            <div class="box-body">
+                <form action="/admin/mounts/view/<%= mount.id %>/eggs" method="POST" style="display:flex;gap:8px;margin-bottom:12px;">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                    <select name="egg_id" class="form-control input-sm" required>
+                        <% for (const e of allEggs) { %>
+                        <option value="<%= e.id %>"><%= e.name %></option>
+                        <% } %>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-primary">Add Egg</button>
+                </form>
+                <table class="table table-condensed">
+                    <tbody>
+                        <% for (const e of attachedEggs) { %>
+                        <tr>
+                            <td><code>#<%= e.id %></code></td>
+                            <td><%= e.name %></td>
+                            <td class="text-right">
+                                <form action="/admin/mounts/view/<%= mount.id %>/eggs/<%= e.id %>/delete" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-times"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <% } %>
+                        <% if (!attachedEggs.length) { %>
+                        <tr><td colspan="3" class="text-muted text-center">No eggs attached.</td></tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Attached Nodes -->
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title">Nodes</h3></div>
+            <div class="box-body">
+                <form action="/admin/mounts/view/<%= mount.id %>/nodes" method="POST" style="display:flex;gap:8px;margin-bottom:12px;">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                    <select name="node_id" class="form-control input-sm" required>
+                        <% for (const n of allNodes) { %>
+                        <option value="<%= n.id %>"><%= n.name %> (<%= n.fqdn %>)</option>
+                        <% } %>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-primary">Add Node</button>
+                </form>
+                <table class="table table-condensed">
+                    <tbody>
+                        <% for (const n of attachedNodes) { %>
+                        <tr>
+                            <td><code>#<%= n.id %></code></td>
+                            <td><a href="/admin/nodes/view/<%= n.id %>"><%= n.name %></a></td>
+                            <td class="text-right">
+                                <form action="/admin/mounts/view/<%= mount.id %>/nodes/<%= n.id %>/delete" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-times"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <% } %>
+                        <% if (!attachedNodes.length) { %>
+                        <tr><td colspan="3" class="text-muted text-center">No nodes attached.</td></tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

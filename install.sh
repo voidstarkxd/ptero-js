@@ -8,9 +8,9 @@ set -euo pipefail
 # GitHub: https://github.com/JishnuTheGamer/ptero-js
 # ==============================================================================
 
-GITHUB_REPO_URL="${GITHUB_REPO_URL:-https://github.com/JishnuTheGamer/ptero-js}"
-GITHUB_GIT_URL="${GITHUB_GIT_URL:-https://github.com/JishnuTheGamer/ptero-js.git}"
-GITHUB_RAW_BASE="${GITHUB_RAW_BASE:-https://raw.githubusercontent.com/JishnuTheGamer/ptero-js}"
+GITHUB_REPO_URL="${GITHUB_REPO_URL:-https://github.com/voidstarkxd/ptero-js}"
+GITHUB_GIT_URL="${GITHUB_GIT_URL:-https://github.com/voidstarkxd/ptero-js.git}"
+GITHUB_RAW_BASE="${GITHUB_RAW_BASE:-https://raw.githubusercontent.com/voidstarkxd/ptero-js}"
 
 PANEL_VERSION="1.15.2"
 PINNED_NODE_VERSION="22.20.0"

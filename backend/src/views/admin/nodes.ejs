@@ -1,14 +1,20 @@
-<%- include('partials/header', { title: 'Nodes', activeNav: 'nodes', contentHeader: '<h1>Nodes<small>All local and external Wings nodes connected to this panel.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Nodes</li></ol>' }) %>
+<%- include('partials/header', { title: 'Nodes', activeNav: 'nodes', contentHeader: '<h1>Nodes<small>All nodes available on the system.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Nodes</li></ol>' }) %>
 
 <div class="row">
     <div class="col-xs-12">
         <div class="box box-primary">
             <div class="box-header with-border">
-                <h3 class="box-title"><i class="fa fa-sitemap"></i> Node List</h3>
-                <div class="box-tools">
-                    <button type="button" class="btn btn-sm btn-primary" data-toggle="collapse" data-target="#createNodePanel">
-                        <i class="fa fa-plus"></i> Create New Node
-                    </button>
+                <h3 class="box-title">Node List</h3>
+                <div class="box-tools search01" style="display:flex;align-items:center;gap:8px;">
+                    <form action="/admin/nodes" method="GET" style="display:inline-block;">
+                        <div class="input-group input-group-sm" style="width:220px;">
+                            <input type="text" name="query" class="form-control pull-right" value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>" placeholder="Search Nodes">
+                            <div class="input-group-btn">
+                                <button type="submit" class="btn btn-default"><i class="fa fa-search"></i></button>
+                            </div>
+                        </div>
+                    </form>
+                    <a href="/admin/nodes/new" class="btn btn-sm btn-primary">Create New</a>
                 </div>
             </div>
             <div class="box-body table-responsive no-padding">
@@ -18,65 +24,46 @@
                             <th style="width:36px;"></th>
                             <th>Name</th>
                             <th>Location</th>
-                            <th>Memory Allocated</th>
-                            <th>Disk Allocated</th>
+                            <th>Memory</th>
+                            <th>Disk</th>
                             <th class="text-center">Servers</th>
                             <th class="text-center">SSL</th>
                             <th class="text-center">Public</th>
-                            <th class="text-right">Actions</th>
                         </tr>
-                        <% for (const n of nodes) {
-                            const memPct = n.memory > 0 ? Math.min(100, Math.round(((n.used_memory || 0) / n.memory) * 100)) : 0;
-                            const diskPct = n.disk > 0 ? Math.min(100, Math.round(((n.used_disk || 0) / n.disk) * 100)) : 0;
-                        %>
+                        <% for (const n of nodes) { %>
                         <tr>
-                            <td class="text-center">
-                                <span id="hb-node-<%= n.id %>" class="ptero-heartbeat <%= n.isExternal ? 'checking' : 'online' %>" title="<%= n.isExternal ? 'Checking Wings...' : 'Local Engine Online' %>"></span>
+                            <td class="text-center" data-node-ping="<%= n.id %>">
+                                <i class="fa fa-refresh fa-spin text-muted" title="Checking status..."></i>
                             </td>
                             <td>
-                                <a href="/admin/nodes/view/<%= n.id %>"><strong><%= n.name %></strong></a>
-                                <% if (n.isExternal) { %>
-                                    <span class="label label-info" style="margin-left:4px;">Wings</span>
-                                <% } else { %>
-                                    <span class="label label-success" style="margin-left:4px;">Local Engine</span>
+                                <% if (Number(n.maintenance_mode) === 1) { %>
+                                    <span class="label label-warning" title="Maintenance Mode Enabled" style="margin-right:5px;"><i class="fa fa-wrench"></i></span>
                                 <% } %>
-                                <% if (n.maintenance_mode) { %>
-                                    <span class="label label-warning">Maintenance</span>
-                                <% } %>
-                                <br><small class="text-muted"><code><%= n.scheme %>://<%= n.fqdn %>:<%= n.daemonListen %></code></small>
+                                <a href="/admin/nodes/view/<%= n.id %>"><%= n.name %></a>
                             </td>
-                            <td><%= n.location_short || 'local' %></td>
-                            <td style="min-width:155px;">
-                                <small><%= n.used_memory || 0 %> / <%= n.memory %> MB</small>
-                                <div class="progress progress-xxs" style="margin:3px 0 0;">
-                                    <div class="progress-bar progress-bar-<%= memPct > 85 ? 'danger' : 'aqua' %>" style="width:<%= memPct %>%"></div>
-                                </div>
-                            </td>
-                            <td style="min-width:155px;">
-                                <small><%= n.used_disk || 0 %> / <%= n.disk %> MB</small>
-                                <div class="progress progress-xxs" style="margin:3px 0 0;">
-                                    <div class="progress-bar progress-bar-<%= diskPct > 85 ? 'danger' : 'green' %>" style="width:<%= diskPct %>%"></div>
-                                </div>
-                            </td>
-                            <td class="text-center"><span class="badge bg-light-blue"><%= n.server_count || 0 %></span></td>
+                            <td><%= n.location_short || 'LOCAL' %></td>
+                            <td><%= n.memory %> MiB</td>
+                            <td><%= n.disk %> MiB</td>
+                            <td class="text-center"><%= n.server_count || 0 %></td>
                             <td class="text-center">
                                 <% if (n.scheme === 'https') { %>
-                                    <i class="fa fa-lock text-green" title="HTTPS SSL"></i>
+                                    <i class="fa fa-lock text-success" title="SSL Enabled (HTTPS)"></i>
                                 <% } else { %>
-                                    <i class="fa fa-unlock text-yellow" title="HTTP"></i>
+                                    <i class="fa fa-unlock text-danger" title="HTTP (No SSL)"></i>
                                 <% } %>
                             </td>
                             <td class="text-center">
-                                <% if (n.public) { %>
-                                    <i class="fa fa-eye text-green" title="Public"></i>
+                                <% if (Number(n.public) === 1) { %>
+                                    <i class="fa fa-eye" title="Public"></i>
                                 <% } else { %>
                                     <i class="fa fa-eye-slash text-muted" title="Private"></i>
                                 <% } %>
                             </td>
-                            <td class="text-right" style="white-space:nowrap;">
-                                <a href="/admin/nodes/view/<%= n.id %>" class="btn btn-xs btn-primary"><i class="fa fa-wrench"></i> Manage</a>
-                                <a href="/admin/nodes/view/<%= n.id %>#tab_config" class="btn btn-xs btn-default"><i class="fa fa-file-code-o"></i> Config</a>
-                            </td>
+                        </tr>
+                        <% } %>
+                        <% if (!nodes.length) { %>
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">No nodes found matching your search.</td>
                         </tr>
                         <% } %>
                     </tbody>
@@ -86,108 +73,22 @@
     </div>
 </div>
 
-<div id="createNodePanel" class="collapse">
-    <div class="row">
-        <div class="col-xs-12">
-            <div class="box box-success">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-plus-circle"></i> Add External Wings Node</h3>
-                </div>
-                <form action="/admin/nodes" method="POST">
-                    <input type="hidden" name="_token" value="<%= csrfToken %>">
-                    <div class="box-body">
-                        <div class="row">
-                            <div class="form-group col-md-4">
-                                <label>Node Name</label>
-                                <input type="text" name="name" class="form-control" placeholder="EU-Wings-01" required>
-                            </div>
-                            <div class="form-group col-md-4">
-                                <label>Location</label>
-                                <select name="location_id" class="form-control">
-                                    <% for (const loc of locations) { %>
-                                    <option value="<%= loc.id %>"><%= loc.short %> — <%= loc.long || loc.short %></option>
-                                    <% } %>
-                                </select>
-                            </div>
-                            <div class="form-group col-md-4">
-                                <label>FQDN / Public IP</label>
-                                <input type="text" name="fqdn" class="form-control" placeholder="node1.example.com" required>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="form-group col-md-3">
-                                <label>Communicate Over SSL</label>
-                                <select name="scheme" class="form-control">
-                                    <option value="https" selected>Use SSL Connection (HTTPS)</option>
-                                    <option value="http">Use HTTP Connection</option>
-                                </select>
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Behind Proxy</label>
-                                <select name="behind_proxy" class="form-control">
-                                    <option value="0" selected>Not Behind Proxy</option>
-                                    <option value="1">Behind Proxy</option>
-                                </select>
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Total Memory (MB)</label>
-                                <input type="number" name="memory" class="form-control" value="8192" min="256" required>
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Total Disk Space (MB)</label>
-                                <input type="number" name="disk" class="form-control" value="51200" min="1024" required>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="form-group col-md-3">
-                                <label>Memory Over-Allocation (%)</label>
-                                <input type="number" name="memory_overallocate" class="form-control" value="0">
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Disk Over-Allocation (%)</label>
-                                <input type="number" name="disk_overallocate" class="form-control" value="0">
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Daemon Port</label>
-                                <input type="number" name="daemonListen" class="form-control" value="8080" required>
-                            </div>
-                            <div class="form-group col-md-3">
-                                <label>Daemon SFTP Port</label>
-                                <input type="number" name="daemonSFTP" class="form-control" value="2022" required>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="box-footer">
-                        <button type="submit" class="btn btn-success pull-right"><i class="fa fa-check"></i> Create Node &amp; Generate config.yml</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    var dots = document.querySelectorAll('[id^="hb-node-"]');
-    dots.forEach(function(dot) {
-        if (!dot.classList.contains('checking')) return;
-        var id = dot.id.replace('hb-node-', '');
-        fetch('/admin/nodes/' + id + '/status')
+    var cells = document.querySelectorAll('[data-node-ping]');
+    cells.forEach(function(cell) {
+        var id = cell.getAttribute('data-node-ping');
+        fetch('/admin/nodes/view/' + id + '/system-information')
             .then(function(r) { return r.json(); })
             .then(function(d) {
-                dot.classList.remove('checking');
                 if (d && d.online) {
-                    dot.classList.add('online');
-                    dot.title = 'Wings Online (' + (d.version || 'v1') + ')';
+                    cell.innerHTML = '<i class="fa fa-heartbeat text-success" title="Online (' + (d.version || 'v1') + ')"></i>';
                 } else {
-                    dot.classList.add('offline');
-                    dot.title = 'Wings Offline: ' + ((d && d.error) || 'Unreachable');
+                    cell.innerHTML = '<i class="fa fa-heart-o text-danger" title="Offline: ' + ((d && d.error) || 'Unreachable') + '"></i>';
                 }
             })
             .catch(function() {
-                dot.classList.remove('checking');
-                dot.classList.add('offline');
-                dot.title = 'Wings Unreachable';
+                cell.innerHTML = '<i class="fa fa-heart-o text-danger" title="Unreachable"></i>';
             });
     });
 });

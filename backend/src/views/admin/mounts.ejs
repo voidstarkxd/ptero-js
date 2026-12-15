@@ -1,0 +1,98 @@
+<%- include('partials/header', { title: 'Mounts', activeNav: 'mounts', contentHeader: '<h1>Mounts<small>Configure and manage additional mount points for servers.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Mounts</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-xs-12">
+        <div class="box box-primary">
+            <div class="box-header with-border">
+                <h3 class="box-title">Mount List</h3>
+                <div class="box-tools">
+                    <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#newMountModal">Create New</button>
+                </div>
+            </div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Source</th>
+                            <th>Target</th>
+                            <th class="text-center">Eggs</th>
+                            <th class="text-center">Nodes</th>
+                            <th class="text-center">Servers</th>
+                        </tr>
+                        <% for (const m of mounts) { %>
+                        <tr>
+                            <td><code><%= m.id %></code></td>
+                            <td><a href="/admin/mounts/view/<%= m.id %>"><strong><%= m.name %></strong></a></td>
+                            <td><code><%= m.source %></code></td>
+                            <td><code><%= m.target %></code></td>
+                            <td class="text-center"><%= m.eggs_count || 0 %></td>
+                            <td class="text-center"><%= m.nodes_count || 0 %></td>
+                            <td class="text-center"><%= m.servers_count || 0 %></td>
+                        </tr>
+                        <% } %>
+                        <% if (!mounts.length) { %>
+                        <tr><td colspan="7" class="text-center text-muted">No mounts configured yet. Click <strong>Create New</strong> to add one.</td></tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create New Mount Modal -->
+<div class="modal fade" id="newMountModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form action="/admin/mounts" method="POST">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title">Create Mount</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input type="text" name="name" class="form-control" placeholder="Shared Mods Directory" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea name="description" rows="2" class="form-control"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Source (Host Path)</label>
+                        <input type="text" name="source" class="form-control" placeholder="/srv/shared/mods" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Target (Container Path)</label>
+                        <input type="text" name="target" class="form-control" placeholder="/home/container/mods" required>
+                    </div>
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label>Read Only</label>
+                            <div>
+                                <label class="radio-inline"><input type="radio" name="read_only" value="0" checked> False</label>
+                                <label class="radio-inline"><input type="radio" name="read_only" value="1"> True</label>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label>User Mountable</label>
+                            <div>
+                                <label class="radio-inline"><input type="radio" name="user_mountable" value="0" checked> False</label>
+                                <label class="radio-inline"><input type="radio" name="user_mountable" value="1"> True</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default btn-sm pull-left" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

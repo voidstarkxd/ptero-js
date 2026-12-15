@@ -1,0 +1,160 @@
+<%- include('partials/header', { title: 'Nodes - Create New', activeNav: 'nodes', contentHeader: '<h1>New Node<small>Create a new local or remote Wings node for servers to be installed to.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li><a href="/admin/nodes">Nodes</a></li><li class="active">New</li></ol>' }) %>
+
+<form action="/admin/nodes/new" method="POST">
+    <input type="hidden" name="_token" value="<%= csrfToken %>">
+    <div class="row">
+        <!-- 1. Basic Details -->
+        <div class="col-sm-6">
+            <div class="box box-primary">
+                <div class="box-header with-border"><h3 class="box-title">Basic Details</h3></div>
+                <div class="box-body">
+                    <div class="form-group">
+                        <label class="form-label">Name</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Node-EU-01" required maxlength="100">
+                        <p class="text-muted small">Character limits: <code>a-zA-Z0-9_.-</code> and <code>[Space]</code> (min 1, max 100 characters).</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" rows="4" class="form-control" placeholder="Optional description for this node..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Location</label>
+                        <select name="location_id" class="form-control" required>
+                            <% for (const loc of locations) { %>
+                            <option value="<%= loc.id %>"><%= loc.short %> — <%= loc.long || loc.short %></option>
+                            <% } %>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Node Visibility</label>
+                        <div>
+                            <div class="radio radio-success radio-inline">
+                                <input type="radio" id="pPublicTrue" value="1" name="public" checked>
+                                <label for="pPublicTrue"> Public</label>
+                            </div>
+                            <div class="radio radio-danger radio-inline">
+                                <input type="radio" id="pPublicFalse" value="0" name="public">
+                                <label for="pPublicFalse"> Private</label>
+                            </div>
+                        </div>
+                        <p class="text-muted small">Setting a node to <code>Private</code> disables auto-deployment to this node.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Maintenance Mode</label>
+                        <div>
+                            <div class="radio radio-success radio-inline">
+                                <input type="radio" id="pMaintFalse" value="0" name="maintenance_mode" checked>
+                                <label for="pMaintFalse"> Disabled</label>
+                            </div>
+                            <div class="radio radio-warning radio-inline">
+                                <input type="radio" id="pMaintTrue" value="1" name="maintenance_mode">
+                                <label for="pMaintTrue"> Enabled</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Configuration / Network & Resource Limits -->
+        <div class="col-sm-6">
+            <div class="box box-primary">
+                <div class="box-header with-border"><h3 class="box-title">Configuration</h3></div>
+                <div class="box-body">
+                    <div class="form-group">
+                        <label class="form-label">FQDN</label>
+                        <input type="text" name="fqdn" class="form-control" placeholder="node.example.com" required>
+                        <p class="text-muted small">Domain name or IP address used to connect to the daemon.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Communicate Over SSL</label>
+                        <div>
+                            <div class="radio radio-success radio-inline">
+                                <input type="radio" id="pSSLTrue" value="https" name="scheme" checked>
+                                <label for="pSSLTrue"> Use SSL Connection</label>
+                            </div>
+                            <div class="radio radio-danger radio-inline">
+                                <input type="radio" id="pSSLFalse" value="http" name="scheme">
+                                <label for="pSSLFalse"> Use HTTP Connection</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Behind Proxy</label>
+                        <div>
+                            <div class="radio radio-success radio-inline">
+                                <input type="radio" id="pProxyFalse" value="0" name="behind_proxy" checked>
+                                <label for="pProxyFalse"> Not Behind Proxy</label>
+                            </div>
+                            <div class="radio radio-info radio-inline">
+                                <input type="radio" id="pProxyTrue" value="1" name="behind_proxy">
+                                <label for="pProxyTrue"> Behind Proxy</label>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Total Memory (MiB)</label>
+                            <input type="number" name="memory" class="form-control" value="8192" min="128" required>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Memory Over-Allocation (%)</label>
+                            <input type="number" name="memory_overallocate" class="form-control" value="0" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Total Disk Space (MiB)</label>
+                            <input type="number" name="disk" class="form-control" value="51200" min="512" required>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Disk Over-Allocation (%)</label>
+                            <input type="number" name="disk_overallocate" class="form-control" value="0" required>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Daemon Settings -->
+            <div class="box box-primary">
+                <div class="box-header with-border"><h3 class="box-title">Daemon Settings</h3></div>
+                <div class="box-body">
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Daemon Port</label>
+                            <input type="number" name="daemonListen" class="form-control" value="8080" min="1" max="65535" required>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Daemon SFTP Port</label>
+                            <input type="number" name="daemonSFTP" class="form-control" value="2022" min="1" max="65535" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Daemon Server File Directory</label>
+                            <input type="text" name="daemonBase" class="form-control" value="/var/lib/pterodactyl/volumes" required>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="form-label">Max Web Upload Filesize (MiB)</label>
+                            <input type="number" name="upload_size" class="form-control" value="100" min="1" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Node Engine Mode</label>
+                        <select name="is_local" class="form-control">
+                            <option value="0" selected>External Wings Daemon (Remote Docker VPS)</option>
+                            <option value="1">Local Non-Docker Engine (Built-in ServerProcessManager)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <a href="/admin/nodes" class="btn btn-default btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-success btn-sm pull-right">Create Node</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<%- include('partials/footer') %>

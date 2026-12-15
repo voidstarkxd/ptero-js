@@ -123,7 +123,7 @@ async function main() {
                      VALUES (?, 1, ?, 'External Wings Node (CLI)', ?, ?, ?, 0, 0, ?, 0, ?, 0, 100, ?, ?, ?, ?, '/var/lib/pterodactyl/volumes')`,
                     [uuid, name, locationId, fqdn, scheme, memory, disk, tokenId, token, daemonListen, daemonSFTP]
                 );
-                const node = await db.queryOne<WingsNodeRecord>('SELECT * FROM nodes WHERE id = ?', [res.lastInsertRowid]);
+                const node = await db.queryOne<WingsNodeRecord>('SELECT * FROM nodes WHERE id = ?', [res.insertId]);
                 if (!node) throw new Error('Failed to load newly created node.');
                 const panelUrl = (panelUrlArg || config.appUrl || `http://localhost:${config.port}`).replace(/\/+$/, '');
                 console.log(`Created External Wings Node #${node.id} (${node.name})`);
@@ -141,7 +141,8 @@ async function main() {
                 await runMigrations();
                 const node = await db.queryOne<WingsNodeRecord>('SELECT * FROM nodes WHERE id = ?', [nodeId]);
                 if (!node) throw new Error(`Node #${nodeId} not found.`);
-                console.log(wingsClient.generateWingsConfigYaml(node, panelUrl));
+                const allowedMounts = await wingsClient.getNodeAllowedMounts(node.id);
+                console.log(wingsClient.generateWingsConfigYaml(node, panelUrl, allowedMounts));
                 break;
             }
             case 'ext-list': {

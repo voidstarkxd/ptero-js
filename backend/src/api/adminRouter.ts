@@ -1,3 +1,4 @@
+import os from 'node:os';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -101,42 +102,7 @@ router.get('/', async (req: Request, res: Response) => {
 // Multi-Node & External Wings Management (Alongside Local Node #1)
 // =========================================================================
 
-router.get('/nodes', async (req: Request, res: Response) => {
-    const [nodes, locations] = await Promise.all([
-        db.query<any>(
-            `SELECT n.*, l.short AS location_short,
-                    (SELECT COUNT(*) FROM servers s WHERE s.node_id = n.id) AS server_count,
-                    (SELECT COALESCE(SUM(s.memory), 0) FROM servers s WHERE s.node_id = n.id) AS used_memory,
-                    (SELECT COALESCE(SUM(s.disk), 0) FROM servers s WHERE s.node_id = n.id) AS used_disk,
-                    (SELECT COUNT(*) FROM allocations a WHERE a.node_id = n.id) AS allocation_count
-             FROM nodes n
-             LEFT JOIN locations l ON l.id = n.location_id
-             ORDER BY n.id ASC`
-        ),
-        db.query<any>('SELECT * FROM locations ORDER BY id ASC'),
-    ]);
-
-    const panelUrl = resolvePanelUrl(req);
-    const enrichedNodes = nodes.map((n) => ({
-        ...n,
-        isLocal: !isExternalNodeId(n.id),
-        isExternal: isExternalNodeId(n.id),
-        configYaml: isExternalNodeId(n.id) ? generateWingsConfigYaml(n, panelUrl) : null,
-    }));
-
-    await renderAdmin(req, res, 'nodes', {
-        nodes: enrichedNodes,
-        locations,
-        panelUrl,
-    });
-});
-
-router.post('/nodes', (req: Request, res: Response, next) => {
-    req.url = '/nodes/new';
-    next();
-});
-
-router.get('/nodes/view/:id', async (req: Request, res: Response) => {
+async function renderNodeView(req: Request, res: Response, activeTab: string): Promise<void> {
     const nodeId = Number(req.params.id);
     const node = await db.queryOne<any>('SELECT * FROM nodes WHERE id = ?', [nodeId]);
     if (!node) {
@@ -144,7 +110,7 @@ router.get('/nodes/view/:id', async (req: Request, res: Response) => {
         res.redirect('/admin/nodes');
         return;
     }
-    const [allocations, servers] = await Promise.all([
+    const [allocations, servers, locations, allowedMounts] = await Promise.all([
         db.query<any>(
             `SELECT a.*, s.name AS server_name
              FROM allocations a
@@ -161,17 +127,20 @@ router.get('/nodes/view/:id', async (req: Request, res: Response) => {
              ORDER BY s.id ASC`,
             [nodeId]
         ),
+        db.query<any>('SELECT * FROM locations ORDER BY id ASC'),
+        getNodeAllowedMounts(nodeId),
     ]);
-    const usedMemory = servers.reduce((acc, s) => acc + Number(s.memory || 0), 0);
-    const usedDisk = servers.reduce((acc, s) => acc + Number(s.disk || 0), 0);
+    const usedMemory = servers.reduce((acc, srv) => acc + Number(srv.memory || 0), 0);
+    const usedDisk = servers.reduce((acc, srv) => acc + Number(srv.disk || 0), 0);
     const panelUrl = resolvePanelUrl(req);
-    const configYaml = generateWingsConfigYaml(node, panelUrl);
+    const configYaml = generateWingsConfigYaml(node, panelUrl, allowedMounts);
     const autoDeployCommand = `cd /etc/pterodactyl && sudo wings configure --panel-url ${panelUrl} --token ${node.daemon_token} --node ${node.id}`;
-    const activeTab = String(req.query.tab || 'about');
+    const isExternal = Number(node.is_local ?? (node.id === 1 ? 1 : 0)) === 0;
 
     await renderAdmin(req, res, 'nodes-view', {
         node,
-        isExternal: isExternalNodeId(node.id),
+        isExternal,
+        locations,
         nodeVersion: process.version,
         allocations,
         servers,
@@ -181,17 +150,168 @@ router.get('/nodes/view/:id', async (req: Request, res: Response) => {
         autoDeployCommand,
         activeTab,
     });
+}
+
+router.get('/nodes', async (req: Request, res: Response) => {
+    const searchQuery = String(req.query.query || '').trim();
+    const [nodes, locations] = await Promise.all([
+        db.query<any>(
+            `SELECT n.*, l.short AS location_short,
+                    (SELECT COUNT(*) FROM servers s WHERE s.node_id = n.id) AS server_count,
+                    (SELECT COALESCE(SUM(s.memory), 0) FROM servers s WHERE s.node_id = n.id) AS used_memory,
+                    (SELECT COALESCE(SUM(s.disk), 0) FROM servers s WHERE s.node_id = n.id) AS used_disk
+             FROM nodes n
+             LEFT JOIN locations l ON l.id = n.location_id
+             WHERE (? = '' OR LOWER(n.name) LIKE ? OR LOWER(n.fqdn) LIKE ? OR LOWER(COALESCE(l.short, '')) LIKE ?)
+             ORDER BY n.id ASC`,
+            [searchQuery, `%${searchQuery.toLowerCase()}%`, `%${searchQuery.toLowerCase()}%`, `%${searchQuery.toLowerCase()}%`]
+        ),
+        db.query<any>('SELECT * FROM locations ORDER BY id ASC'),
+    ]);
+
+    const panelUrl = resolvePanelUrl(req);
+    const enrichedNodes = nodes.map((n) => ({
+        ...n,
+        isLocal: Number(n.is_local ?? (n.id === 1 ? 1 : 0)) === 1,
+        isExternal: Number(n.is_local ?? (n.id === 1 ? 1 : 0)) === 0,
+    }));
+
+    await renderAdmin(req, res, 'nodes', {
+        nodes: enrichedNodes,
+        locations,
+        panelUrl,
+        searchQuery,
+    });
+});
+
+router.get('/nodes/new', async (req: Request, res: Response) => {
+    const locations = await db.query<any>('SELECT * FROM locations ORDER BY id ASC');
+    await renderAdmin(req, res, 'nodes-new', { locations });
+});
+
+router.post('/nodes', (req: Request, res: Response, next) => {
+    req.url = '/nodes/new';
+    next();
+});
+
+router.post('/nodes/new', async (req: Request, res: Response) => {
+    const name = String(req.body?.name || '').trim();
+    const description = String(req.body?.description || '').trim();
+    const fqdn = String(req.body?.fqdn || '').trim();
+    const scheme = String(req.body?.scheme || 'https').toLowerCase() === 'http' ? 'http' : 'https';
+    const behindProxy = req.body?.behind_proxy === '1' ? 1 : 0;
+    const isPublic = req.body?.public === '0' ? 0 : 1;
+    const maintenanceMode = req.body?.maintenance_mode === '1' ? 1 : 0;
+    const isLocal = req.body?.is_local === '1' ? 1 : 0;
+    const locationId = Number(req.body?.location_id || 1);
+    const memory = Math.max(128, Number(req.body?.memory || 8192));
+    const memoryOverallocate = Number(req.body?.memory_overallocate || 0);
+    const disk = Math.max(512, Number(req.body?.disk || 51200));
+    const diskOverallocate = Number(req.body?.disk_overallocate || 0);
+    const uploadSize = Math.max(1, Number(req.body?.upload_size || 100));
+    const daemonListen = Math.max(1, Math.min(65535, Number(req.body?.daemonListen || 8080)));
+    const daemonSFTP = Math.max(1, Math.min(65535, Number(req.body?.daemonSFTP || 2022)));
+    const daemonBase = String(req.body?.daemonBase || '/var/lib/pterodactyl/volumes').trim() || '/var/lib/pterodactyl/volumes';
+
+    if (!name || !fqdn) {
+        setFlash(res, 'error', 'Node name and FQDN are required.');
+        res.redirect('/admin/nodes/new');
+        return;
+    }
+
+    const uuid = crypto.randomUUID();
+    const daemonTokenId = crypto.randomBytes(8).toString('hex');
+    const daemonToken = crypto.randomBytes(32).toString('hex');
+
+    const inserted = await db.execute(
+        `INSERT INTO nodes
+         (uuid, public, name, description, location_id, fqdn, scheme, behind_proxy, maintenance_mode,
+          memory, memory_overallocate, disk, disk_overallocate, upload_size,
+          daemon_token_id, daemon_token, daemonListen, daemonSFTP, daemonBase, is_local)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            uuid, isPublic, name, description || null, locationId, fqdn, scheme, behindProxy, maintenanceMode,
+            memory, memoryOverallocate, disk, diskOverallocate, uploadSize,
+            daemonTokenId, daemonToken, daemonListen, daemonSFTP, daemonBase, isLocal,
+        ]
+    );
+    const newNodeId = Number(inserted.insertId);
+    setFlash(res, 'success', `Created node "${name}" (#${newNodeId}). Now assign allocations below.`);
+    res.redirect(`/admin/nodes/view/${newNodeId}/allocation`);
+});
+
+router.get('/nodes/view/:id/system-information', async (req: Request, res: Response) => {
+    const nodeId = Number(req.params.id);
+    const node = await db.queryOne<any>('SELECT * FROM nodes WHERE id = ?', [nodeId]);
+    if (!node) {
+        res.status(404).json({ online: false, error: 'Node not found' });
+        return;
+    }
+    const isLocal = Number(node.is_local ?? (node.id === 1 ? 1 : 0)) === 1;
+    if (isLocal) {
+        res.json({
+            online: true,
+            version: `ptero-js Local Engine (${process.version})`,
+            os: `${os.type()} ${os.release()}`,
+            kernel: os.release(),
+            cpu_count: os.cpus().length,
+            arch: os.arch(),
+        });
+        return;
+    }
+    const status = await wingsClient.pingNode(node);
+    res.json({
+        online: status.online,
+        version: status.version || 'wings',
+        os: (status as any).os || 'Linux',
+        kernel: (status as any).kernel || 'Remote Wings',
+        cpu_count: (status as any).cpu_count || 'N/A',
+        arch: (status as any).arch || 'amd64',
+        error: status.error,
+    });
+});
+
+router.get('/nodes/view/:id', async (req: Request, res: Response) => {
+    await renderNodeView(req, res, String(req.query.tab || 'about'));
+});
+router.get('/nodes/view/:id/settings', async (req: Request, res: Response) => {
+    await renderNodeView(req, res, 'settings');
+});
+router.get('/nodes/view/:id/configuration', async (req: Request, res: Response) => {
+    await renderNodeView(req, res, 'configuration');
+});
+router.get('/nodes/view/:id/allocation', async (req: Request, res: Response) => {
+    await renderNodeView(req, res, 'allocation');
+});
+router.get('/nodes/view/:id/servers', async (req: Request, res: Response) => {
+    await renderNodeView(req, res, 'servers');
 });
 
 router.post('/nodes/view/:id/settings', async (req: Request, res: Response) => {
     const nodeId = Number(req.params.id);
+    const resetSecret = String(req.body?.reset_secret || '') === '1';
+    if (resetSecret) {
+        const newTokenId = crypto.randomBytes(8).toString('hex');
+        const newToken = crypto.randomBytes(32).toString('hex');
+        await db.execute('UPDATE nodes SET daemon_token_id = ?, daemon_token = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
+            newTokenId,
+            newToken,
+            nodeId,
+        ]);
+        setFlash(res, 'success', 'Daemon Master Key has been reset. Update config.yml on the node.');
+        res.redirect(`/admin/nodes/view/${nodeId}/configuration`);
+        return;
+    }
+
     await db.execute(
-        `UPDATE nodes SET name = ?, fqdn = ?, scheme = ?, behind_proxy = ?, public = ?, maintenance_mode = ?,
-         memory = ?, memory_overallocate = ?, disk = ?, disk_overallocate = ?,
-         daemonListen = ?, daemonSFTP = ?, daemonBase = ?, updated_at = CURRENT_TIMESTAMP
+        `UPDATE nodes SET name = ?, description = ?, location_id = ?, fqdn = ?, scheme = ?, behind_proxy = ?,
+         public = ?, maintenance_mode = ?, memory = ?, memory_overallocate = ?, disk = ?, disk_overallocate = ?,
+         daemonListen = ?, daemonSFTP = ?, upload_size = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [
             String(req.body?.name || 'Node').trim(),
+            String(req.body?.description || '').trim() || null,
+            Number(req.body?.location_id || 1),
             String(req.body?.fqdn || '127.0.0.1').trim(),
             String(req.body?.scheme || 'https') === 'http' ? 'http' : 'https',
             req.body?.behind_proxy === '1' ? 1 : 0,
@@ -203,12 +323,12 @@ router.post('/nodes/view/:id/settings', async (req: Request, res: Response) => {
             Number(req.body?.disk_overallocate || 0),
             Number(req.body?.daemonListen || 8080),
             Number(req.body?.daemonSFTP || 2022),
-            String(req.body?.daemonBase || '/var/lib/pterodactyl/volumes').trim(),
+            Math.max(1, Number(req.body?.upload_size || 100)),
             nodeId,
         ]
     );
     setFlash(res, 'success', 'Node settings saved.');
-    res.redirect(`/admin/nodes/view/${nodeId}?tab=settings`);
+    res.redirect(`/admin/nodes/view/${nodeId}/settings`);
 });
 
 router.post('/nodes/view/:id/allocations', async (req: Request, res: Response) => {
@@ -217,19 +337,27 @@ router.post('/nodes/view/:id/allocations', async (req: Request, res: Response) =
     const ipAlias = String(req.body?.ip_alias || '').trim() || null;
     const rawPorts = String(req.body?.ports || '').trim();
     const ports: number[] = [];
+
     for (const part of rawPorts.split(/[,\s]+/).filter(Boolean)) {
         if (part.includes('-')) {
             const [a, b] = part.split('-').map(Number);
-            if (a > 0 && b >= a && b <= 65535 && b - a <= 100) {
-                for (let p = a; p <= b; p++) ports.push(p);
+            if (a >= 1025 && b >= a && b <= 65535 && b - a <= 1000) {
+                for (let pNum = a; pNum <= b; pNum++) ports.push(pNum);
             }
         } else {
-            const p = Number(part);
-            if (p > 0 && p <= 65535) ports.push(p);
+            const pNum = Number(part);
+            if (pNum >= 1025 && pNum <= 65535) ports.push(pNum);
         }
     }
+
+    if (ports.length === 0) {
+        setFlash(res, 'error', 'No valid ports provided. Ports must be between 1025 and 65535 (max 1000 per range).');
+        res.redirect(`/admin/nodes/view/${nodeId}/allocation`);
+        return;
+    }
+
     let added = 0;
-    for (const port of Array.from(new Set(ports)).slice(0, 100)) {
+    for (const port of Array.from(new Set(ports)).slice(0, 1000)) {
         try {
             await db.execute('INSERT INTO allocations (node_id, ip, ip_alias, port) VALUES (?, ?, ?, ?)', [
                 nodeId,
@@ -243,7 +371,23 @@ router.post('/nodes/view/:id/allocations', async (req: Request, res: Response) =
         }
     }
     setFlash(res, 'success', `Added ${added} allocation(s) to Node #${nodeId}.`);
-    res.redirect(`/admin/nodes/view/${nodeId}?tab=allocation`);
+    res.redirect(`/admin/nodes/view/${nodeId}/allocation`);
+});
+
+router.post('/nodes/view/:id/allocations/delete-mass', async (req: Request, res: Response) => {
+    const nodeId = Number(req.params.id);
+    const rawIds = req.body?.allocation_ids;
+    const ids = (Array.isArray(rawIds) ? rawIds : rawIds ? [rawIds] : []).map(Number).filter((n) => n > 0);
+    let deleted = 0;
+    for (const allocId of ids) {
+        const resDel = await db.execute('DELETE FROM allocations WHERE id = ? AND node_id = ? AND server_id IS NULL', [
+            allocId,
+            nodeId,
+        ]);
+        deleted += resDel.affectedRows;
+    }
+    setFlash(res, 'success', `Deleted ${deleted} unassigned allocation(s).`);
+    res.redirect(`/admin/nodes/view/${nodeId}/allocation`);
 });
 
 router.post('/nodes/view/:id/allocations/:allocId/alias', async (req: Request, res: Response) => {
@@ -252,7 +396,7 @@ router.post('/nodes/view/:id/allocations/:allocId/alias', async (req: Request, r
     const ipAlias = String(req.body?.ip_alias || '').trim() || null;
     await db.execute('UPDATE allocations SET ip_alias = ? WHERE id = ? AND node_id = ?', [ipAlias, allocId, nodeId]);
     setFlash(res, 'success', 'Allocation alias updated.');
-    res.redirect(`/admin/nodes/view/${nodeId}?tab=allocation`);
+    res.redirect(`/admin/nodes/view/${nodeId}/allocation`);
 });
 
 router.post('/nodes/view/:id/allocations/:allocId/delete', async (req: Request, res: Response) => {
@@ -260,138 +404,52 @@ router.post('/nodes/view/:id/allocations/:allocId/delete', async (req: Request, 
     const allocId = Number(req.params.allocId);
     await db.execute('DELETE FROM allocations WHERE id = ? AND node_id = ? AND server_id IS NULL', [allocId, nodeId]);
     setFlash(res, 'success', 'Unassigned allocation deleted.');
-    res.redirect(`/admin/nodes/view/${nodeId}?tab=allocation`);
-});
-
-router.post('/nodes/new', async (req: Request, res: Response) => {
-    const name = String(req.body?.name || '').trim();
-    const description = String(req.body?.description || '').trim();
-    const fqdn = String(req.body?.fqdn || '').trim();
-    const scheme = String(req.body?.scheme || 'https').toLowerCase() === 'http' ? 'http' : 'https';
-    const behindProxy = req.body?.behind_proxy === '1' ? 1 : 0;
-    const locationId = Number(req.body?.location_id || 1);
-    const memory = Math.max(128, Number(req.body?.memory || 8192));
-    const memoryOverallocate = Number(req.body?.memory_overallocate || 0);
-    const disk = Math.max(1024, Number(req.body?.disk || 51200));
-    const diskOverallocate = Number(req.body?.disk_overallocate || 0);
-    const uploadSize = Math.max(1, Number(req.body?.upload_size || 100));
-    const daemonListen = Math.max(1, Math.min(65535, Number(req.body?.daemonListen || 8080)));
-    const daemonSFTP = Math.max(1, Math.min(65535, Number(req.body?.daemonSFTP || 2022)));
-    const daemonBase = String(req.body?.daemonBase || '/var/lib/pterodactyl/volumes').trim() || '/var/lib/pterodactyl/volumes';
-
-    if (!name || !fqdn) {
-        setFlash(res, 'error', 'Node name and FQDN / IP address are required.');
-        res.redirect('/admin/nodes');
-        return;
-    }
-
-    const uuid = crypto.randomUUID();
-    const tokenId = crypto.randomBytes(8).toString('hex');
-    const token = crypto.randomBytes(32).toString('hex');
-
-    await db.execute(
-        `INSERT INTO nodes (
-            uuid, public, name, description, location_id, fqdn, scheme, behind_proxy,
-            maintenance_mode, memory, memory_overallocate, disk, disk_overallocate,
-            upload_size, daemon_token_id, daemon_token, daemonListen, daemonSFTP, daemonBase
-        ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-            uuid,
-            name,
-            description || 'External Wings Node',
-            locationId,
-            fqdn,
-            scheme,
-            behindProxy,
-            memory,
-            memoryOverallocate,
-            disk,
-            diskOverallocate,
-            uploadSize,
-            tokenId,
-            token,
-            daemonListen,
-            daemonSFTP,
-            daemonBase,
-        ]
-    );
-
-    setFlash(res, 'success', `External Wings node "${name}" created. Copy its generated config.yml to /etc/pterodactyl/config.yml on the remote VPS.`);
-    res.redirect('/admin/nodes');
-});
-
-router.post('/nodes/:id/update', async (req: Request, res: Response) => {
-    const id = Number(req.params.id);
-    const existing = await getNodeById(id);
-    if (!existing) {
-        setFlash(res, 'error', 'Node not found.');
-        res.redirect('/admin/nodes');
-        return;
-    }
-
-    const name = String(req.body?.name || existing.name).trim();
-    const fqdn = String(req.body?.fqdn || existing.fqdn).trim();
-    const scheme = String(req.body?.scheme || existing.scheme).toLowerCase() === 'http' ? 'http' : 'https';
-    const behindProxy = req.body?.behind_proxy === '1' ? 1 : 0;
-    const maintenanceMode = req.body?.maintenance_mode === '1' ? 1 : 0;
-    const memory = Math.max(128, Number(req.body?.memory || existing.memory));
-    const disk = Math.max(1024, Number(req.body?.disk || existing.disk));
-    const daemonListen = Math.max(1, Math.min(65535, Number(req.body?.daemonListen || existing.daemonListen)));
-    const daemonSFTP = Math.max(1, Math.min(65535, Number(req.body?.daemonSFTP || existing.daemonSFTP)));
-
-    await db.execute(
-        `UPDATE nodes
-         SET name = ?, fqdn = ?, scheme = ?, behind_proxy = ?, maintenance_mode = ?,
-             memory = ?, disk = ?, daemonListen = ?, daemonSFTP = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [name, fqdn, scheme, behindProxy, maintenanceMode, memory, disk, daemonListen, daemonSFTP, id]
-    );
-
-    setFlash(res, 'success', `Node "${name}" updated.`);
-    res.redirect('/admin/nodes');
+    res.redirect(`/admin/nodes/view/${nodeId}/allocation`);
 });
 
 router.post('/nodes/:id/delete', async (req: Request, res: Response) => {
-    const id = Number(req.params.id);
-    if (!isExternalNodeId(id)) {
-        setFlash(res, 'error', 'Cannot delete the built-in Local Node (#1).');
+    const nodeId = Number(req.params.id);
+    if (nodeId === 1) {
+        setFlash(res, 'error', 'Cannot delete the default Local Node (#1).');
         res.redirect('/admin/nodes');
         return;
     }
-    const serverCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM servers WHERE node_id = ?', [id]);
-    if (Number(serverCount?.cnt || 0) > 0) {
+    const srvCnt = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM servers WHERE node_id = ?', [nodeId]);
+    if (Number(srvCnt?.cnt || 0) > 0) {
         setFlash(res, 'error', 'Cannot delete a node that still has servers assigned to it.');
-        res.redirect('/admin/nodes');
+        res.redirect(`/admin/nodes/view/${nodeId}/settings`);
         return;
     }
-    await db.execute('DELETE FROM allocations WHERE node_id = ?', [id]);
-    await db.execute('DELETE FROM nodes WHERE id = ?', [id]);
-    setFlash(res, 'success', 'External Wings node deleted.');
+    await db.execute('DELETE FROM allocations WHERE node_id = ?', [nodeId]);
+    await db.execute('DELETE FROM nodes WHERE id = ?', [nodeId]);
+    setFlash(res, 'success', `Deleted Node #${nodeId}.`);
     res.redirect('/admin/nodes');
 });
 
 router.get('/nodes/:id/config', async (req: Request, res: Response) => {
-    const node = await getNodeById(Number(req.params.id));
-    if (!node || !isExternalNodeId(node.id)) {
-        res.status(404).send('External Wings node not found.');
+    const nodeId = Number(req.params.id);
+    const node = await db.queryOne<any>('SELECT * FROM nodes WHERE id = ?', [nodeId]);
+    if (!node) {
+        res.status(404).send('Node not found.');
         return;
     }
-    const yaml = generateWingsConfigYaml(node, resolvePanelUrl(req));
-    res.type('text/yaml').send(yaml);
+    const allowedMounts = await getNodeAllowedMounts(nodeId);
+    res.setHeader('Content-Type', 'text/yaml; charset=utf-8');
+    res.send(generateWingsConfigYaml(node, resolvePanelUrl(req), allowedMounts));
 });
 
 router.get('/nodes/:id/status', async (req: Request, res: Response) => {
-    const node = await getNodeById(Number(req.params.id));
+    const nodeId = Number(req.params.id);
+    const node = await db.queryOne<any>('SELECT * FROM nodes WHERE id = ?', [nodeId]);
     if (!node) {
         res.status(404).json({ online: false, error: 'Node not found' });
         return;
     }
-    if (!isExternalNodeId(node.id)) {
-        res.json({ online: true, version: `local-engine (${config.appVersion})`, mode: 'local' });
+    if (Number(node.is_local ?? (node.id === 1 ? 1 : 0)) === 1) {
+        res.json({ online: true, version: `ptero-js Local Engine (${process.version})` });
         return;
     }
-    const status = await wingsClient.pingNode(node);
-    res.json({ ...status, mode: 'wings' });
+    res.json(await wingsClient.pingNode(node));
 });
 
 // =========================================================================
@@ -1134,7 +1192,25 @@ router.get('/servers/view/:id', async (req: Request, res: Response) => {
             }
         }
     }
-    await renderAdmin(req, res, 'servers-view', { server, processState });
+    let eligibleMounts: any[] = [];
+    try {
+        const [candidates, attached] = await Promise.all([
+            db.query<any>(
+                `SELECT DISTINCT m.*
+                 FROM mounts m
+                 JOIN mount_node mn ON mn.mount_id = m.id AND mn.node_id = ?
+                 JOIN mount_egg me ON me.mount_id = m.id AND me.egg_id = ?
+                 ORDER BY m.id ASC`,
+                [server.node_id, server.egg_id]
+            ),
+            db.query<{ mount_id: number }>('SELECT mount_id FROM mount_server WHERE server_id = ?', [server.id]),
+        ]);
+        const attachedSet = new Set(attached.map((r) => Number(r.mount_id)));
+        eligibleMounts = candidates.map((m) => ({ ...m, attached: attachedSet.has(Number(m.id)) }));
+    } catch {
+        eligibleMounts = [];
+    }
+    await renderAdmin(req, res, 'servers-view', { server, processState, eligibleMounts });
 });
 
 router.post('/servers/view/:id/update', async (req: Request, res: Response) => {
@@ -1287,4 +1363,149 @@ router.post('/nests/import-egg', extensionZipUpload.single('egg_file'), async (r
     res.redirect('/admin/nests');
 });
 
+
+// =========================================================================
+// Server Mounts Attach / Detach
+// =========================================================================
+router.post('/servers/view/:id/mounts/:mountId/attach', async (req: Request, res: Response) => {
+    const serverId = Number(req.params.id);
+    const mountId = Number(req.params.mountId);
+    try {
+        await db.execute('INSERT INTO mount_server (mount_id, server_id) VALUES (?, ?)', [mountId, serverId]);
+        setFlash(res, 'success', 'Mount attached to server.');
+    } catch {
+        setFlash(res, 'info', 'Mount is already attached.');
+    }
+    res.redirect(`/admin/servers/view/${serverId}`);
+});
+
+router.post('/servers/view/:id/mounts/:mountId/detach', async (req: Request, res: Response) => {
+    const serverId = Number(req.params.id);
+    const mountId = Number(req.params.mountId);
+    await db.execute('DELETE FROM mount_server WHERE mount_id = ? AND server_id = ?', [mountId, serverId]);
+    setFlash(res, 'success', 'Mount detached from server.');
+    res.redirect(`/admin/servers/view/${serverId}`);
+});
+
+// =========================================================================
+// Mounts CRUD (/admin/mounts)
+// =========================================================================
+router.get('/mounts', async (req: Request, res: Response) => {
+    const mounts = await db.query<any>(
+        `SELECT m.*,
+                (SELECT COUNT(*) FROM mount_egg me WHERE me.mount_id = m.id) AS eggs_count,
+                (SELECT COUNT(*) FROM mount_node mn WHERE mn.mount_id = m.id) AS nodes_count,
+                (SELECT COUNT(*) FROM mount_server ms WHERE ms.mount_id = m.id) AS servers_count
+         FROM mounts m
+         ORDER BY m.id ASC`
+    );
+    await renderAdmin(req, res, 'mounts', { mounts });
+});
+
+router.post('/mounts', async (req: Request, res: Response) => {
+    const name = String(req.body?.name || '').trim();
+    const description = String(req.body?.description || '').trim() || null;
+    const source = String(req.body?.source || '').trim();
+    const target = String(req.body?.target || '').trim();
+    const readOnly = req.body?.read_only === '1' ? 1 : 0;
+    const userMountable = req.body?.user_mountable === '1' ? 1 : 0;
+
+    if (!name || !source || !target) {
+        setFlash(res, 'error', 'Name, Source path, and Target path are required.');
+        res.redirect('/admin/mounts');
+        return;
+    }
+    try {
+        const inserted = await db.execute(
+            `INSERT INTO mounts (uuid, name, description, source, target, read_only, user_mountable)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [crypto.randomUUID(), name, description, source, target, readOnly, userMountable]
+        );
+        setFlash(res, 'success', `Created mount "${name}".`);
+        res.redirect(`/admin/mounts/view/${inserted.insertId}`);
+    } catch (err) {
+        setFlash(res, 'error', `Failed to create mount: ${(err as Error).message}`);
+        res.redirect('/admin/mounts');
+    }
+});
+
+router.get('/mounts/view/:id', async (req: Request, res: Response) => {
+    const mountId = Number(req.params.id);
+    const mount = await db.queryOne<any>('SELECT * FROM mounts WHERE id = ?', [mountId]);
+    if (!mount) {
+        setFlash(res, 'error', 'Mount not found.');
+        res.redirect('/admin/mounts');
+        return;
+    }
+    const [attachedEggs, allEggs, attachedNodes, allNodes] = await Promise.all([
+        db.query<any>('SELECT e.id, e.name FROM eggs e JOIN mount_egg me ON me.egg_id = e.id WHERE me.mount_id = ? ORDER BY e.id ASC', [mountId]),
+        db.query<any>('SELECT id, name FROM eggs ORDER BY id ASC'),
+        db.query<any>('SELECT n.id, n.name, n.fqdn FROM nodes n JOIN mount_node mn ON mn.node_id = n.id WHERE mn.mount_id = ? ORDER BY n.id ASC', [mountId]),
+        db.query<any>('SELECT id, name, fqdn FROM nodes ORDER BY id ASC'),
+    ]);
+    await renderAdmin(req, res, 'mounts-view', { mount, attachedEggs, allEggs, attachedNodes, allNodes });
+});
+
+router.post('/mounts/view/:id', async (req: Request, res: Response) => {
+    const mountId = Number(req.params.id);
+    await db.execute(
+        `UPDATE mounts SET name = ?, description = ?, source = ?, target = ?, read_only = ?, user_mountable = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [
+            String(req.body?.name || '').trim(),
+            String(req.body?.description || '').trim() || null,
+            String(req.body?.source || '').trim(),
+            String(req.body?.target || '').trim(),
+            req.body?.read_only === '1' ? 1 : 0,
+            req.body?.user_mountable === '1' ? 1 : 0,
+            mountId,
+        ]
+    );
+    setFlash(res, 'success', 'Mount updated.');
+    res.redirect(`/admin/mounts/view/${mountId}`);
+});
+
+router.post('/mounts/view/:id/delete', async (req: Request, res: Response) => {
+    const mountId = Number(req.params.id);
+    await db.execute('DELETE FROM mounts WHERE id = ?', [mountId]);
+    setFlash(res, 'success', `Deleted mount #${mountId}.`);
+    res.redirect('/admin/mounts');
+});
+
+router.post('/mounts/view/:id/eggs', async (req: Request, res: Response) => {
+    const mountId = Number(req.params.id);
+    const eggId = Number(req.body?.egg_id);
+    try {
+        await db.execute('INSERT INTO mount_egg (mount_id, egg_id) VALUES (?, ?)', [mountId, eggId]);
+        setFlash(res, 'success', 'Egg attached to mount.');
+    } catch {
+        setFlash(res, 'info', 'Egg is already attached.');
+    }
+    res.redirect(`/admin/mounts/view/${mountId}`);
+});
+
+router.post('/mounts/view/:id/eggs/:eggId/delete', async (req: Request, res: Response) => {
+    await db.execute('DELETE FROM mount_egg WHERE mount_id = ? AND egg_id = ?', [Number(req.params.id), Number(req.params.eggId)]);
+    setFlash(res, 'success', 'Egg removed from mount.');
+    res.redirect(`/admin/mounts/view/${req.params.id}`);
+});
+
+router.post('/mounts/view/:id/nodes', async (req: Request, res: Response) => {
+    const mountId = Number(req.params.id);
+    const nodeId = Number(req.body?.node_id);
+    try {
+        await db.execute('INSERT INTO mount_node (mount_id, node_id) VALUES (?, ?)', [mountId, nodeId]);
+        setFlash(res, 'success', 'Node attached to mount.');
+    } catch {
+        setFlash(res, 'info', 'Node is already attached.');
+    }
+    res.redirect(`/admin/mounts/view/${mountId}`);
+});
+
+router.post('/mounts/view/:id/nodes/:nodeId/delete', async (req: Request, res: Response) => {
+    await db.execute('DELETE FROM mount_node WHERE mount_id = ? AND node_id = ?', [Number(req.params.id), Number(req.params.nodeId)]);
+    setFlash(res, 'success', 'Node removed from mount.');
+    res.redirect(`/admin/mounts/view/${req.params.id}`);
+});
+
 export default router;
+
