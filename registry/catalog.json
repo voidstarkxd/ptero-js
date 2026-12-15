@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 3,
+  "repository": "voidstarkxd/ptero-js",
+  "branch": "main",
+  "updatedAt": "2026-12-15T00:00:00Z",
+  "extensions": [
+    {
+      "id": "auto-suspender",
+      "name": "Auto-Suspender & Renewal Manager",
+      "version": "1.0.0",
+      "category": "admin",
+      "author": "VoidStarkXD & JTG Studio",
+      "icon": "fa-clock-o",
+      "builtin": true,
+      "summary": "Auto-suspend expired servers every 5 minutes, display client renewal banners, and extend +7d/+30d in 1 click.",
+      "adminRoute": "/admin/extensions/auto-suspender"
+    },
+    {
+      "id": "public-registration",
+      "name": "Public Registration & Turnstile",
+      "version": "1.0.0",
+      "category": "admin",
+      "author": "VoidStarkXD & JTG Studio",
+      "icon": "fa-user-plus",
+      "builtin": true,
+      "summary": "Public sign-up (/auth/register) with Admin On/Off toggle, Cloudflare Turnstile protection, and disposable-email blocking.",
+      "adminRoute": "/admin/extensions/public-registration"
+    },
+    {
+      "id": "theme-pack",
+      "name": "Custom Branding & Theme Pack",
+      "version": "1.0.0",
+      "category": "theme",
+      "author": "VoidStarkXD & JTG Studio",
+      "icon": "fa-paint-brush",
+      "builtin": true,
+      "summary": "Switch between Midnight Obsidian, NookTheme Crimson, and Cyber Emerald presets with custom accent colors, logos, and CSS.",
+      "adminRoute": "/admin/extensions/theme-pack"
+    },
+    {
+      "id": "announcement-banner",
+      "name": "Announcement Banner",
+      "version": "1.0.0",
+      "category": "client",
+      "author": "Jishnu & VoidStarkXD",
+      "icon": "fa-bullhorn",
+      "builtin": true,
+      "summary": "Display configurable global maintenance, update, or promo banners across the Client UI with Admin controls.",
+      "adminRoute": "/admin/extensions/announcement-banner"
+    },
+    {
+      "id": "server-stats-widget",
+      "name": "Server Resource Stats Widget",
+      "version": "1.0.0",
+      "category": "client",
+      "author": "Jishnu & VoidStarkXD",
+      "icon": "fa-tachometer",
+      "builtin": true,
+      "summary": "Collapsible floating HUD showing real-time server counts, online status, and allocated RAM/Disk/CPU summary."
+    },
+    {
+      "id": "nooktheme-dark-ui",
+      "name": "NookTheme Dark UI Overlay",
+      "version": "1.0.0",
+      "category": "theme",
+      "author": "Jishnu & VoidStarkXD",
+      "icon": "fa-moon-o",
+      "builtin": true,
+      "summary": "Sleek crimson-and-obsidian dark UI stylesheet overlay inspired by NookTheme for the classic Pterodactyl Client UI."
+    }
+  ],
+  "items": [
+    {
+      "id": "nooktheme",
+      "type": "theme",
+      "mode": "frontend-bundle",
+      "name": "NookTheme",
+      "version": "1.4.0-1.15.2",
+      "author": "Nookure (Official Release)",
+      "license": "MIT",
+      "summary": "Exact, unmodified official Nookure/NookTheme v1.4.0 (Pterodactyl 1.15.2) compiled React frontend — runs natively as-is on PteroJS.",
+      "description": "Installs the genuine official compiled frontend assets from Nookure/NookTheme release theme-1.4.0-1.15.2 directly onto PteroJS without modifying any theme visuals or backend routes. Switch back to Default Pterodactyl anytime in one click.",
+      "upstreamUrl": "https://github.com/Nookure/NookTheme",
+      "compatibleVersion": "1.15.2",
+      "palette": {
+        "canvas": "#121212",
+        "sidebar": "#17171b",
+        "surface": "#212121",
+        "accent": "#c72510"
+      },
+      "basePath": "themes/nooktheme",
+      "files": [
+        "manifest.json",
+        "assets/manifest.json",
+        "assets/bundle.28940f7c.js",
+        "assets/dashboard.868f9cbc.js",
+        "assets/server.7959dbd4.js",
+        "assets/auth.6d345ca2.js",
+        "assets/118.f030f92f.js",
+        "assets/147.e3137dc2.js",
+        "assets/24.b6d60616.js",
+        "assets/429.7e63956a.js",
+        "assets/451.183263e2.js",
+        "assets/478.285e5c3a.js",
+        "assets/481.ee0425ec.js",
+        "assets/568.316b18b1.js",
+        "assets/799.6b82e848.js",
+        "assets/921.23abd60d.js",
+        "assets/925.9932322c.js",
+        "assets/931.d2a03c5e.js",
+        "assets/987.68846a18.js",
+        "assets/b33a81b76947ac354369.woff2",
+        "assets/svgs/not_found.svg",
+        "assets/svgs/pterodactyl.svg",
+        "assets/svgs/server_error.svg",
+        "assets/svgs/server_installing.svg"
+      ],
+      "entry": {
+        "assetsManifest": "assets/manifest.json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+<%- include('partials/header', { title: 'Nests', activeNav: 'nests', contentHeader: '<h1>Nests &amp; Eggs<small>Manage server software definitions and import official Pterodactyl Egg .json files.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Nests</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-th-large"></i> Configured Nests &amp; Eggs</h3></div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nest</th>
+                            <th>Egg Name</th>
+                            <th>Software Type</th>
+                            <th>Description</th>
+                        </tr>
+                        <% for (const e of eggs) { %>
+                        <tr>
+                            <td><code><%= e.id %></code></td>
+                            <td><%= e.nest_name %></td>
+                            <td><strong><%= e.name %></strong></td>
+                            <td><code><%= e.software_type %></code></td>
+                            <td><%= e.description %></td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="box box-success">
+            <div class="box-header with-border">
+                <h3 class="box-title"><i class="fa fa-upload"></i> Official Pterodactyl Egg Importer</h3>
+            </div>
+            <form action="/admin/nests/import-egg?_token=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="form-group">
+                        <label>Target Nest</label>
+                        <select name="nest_id" class="form-control" required>
+                            <% for (const nest of nests) { %>
+                            <option value="<%= nest.id %>"><%= nest.name %></option>
+                            <% } %>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Egg <code>.json</code> File (<code>PTDL_v2</code> / <code>PTDL_v1</code>)</label>
+                        <input type="file" name="egg_file" accept=".json,application/json" class="form-control" required>
+                        <p class="text-muted small" style="margin-top:6px;">Imports any official Pterodactyl egg JSON including startup command, docker images, install script, and environment variables in 1 click.</p>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-success btn-block"><i class="fa fa-cloud-upload"></i> Import Egg JSON</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

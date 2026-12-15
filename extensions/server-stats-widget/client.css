@@ -1,0 +1,53 @@
+.ptero-stats-widget {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 9100;
+    background: rgba(20, 24, 33, 0.94);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 10px;
+    color: #e2e8f0;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    min-width: 240px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+}
+.ptero-stats-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(30, 41, 59, 0.85);
+    cursor: pointer;
+    user-select: none;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+.ptero-stats-body {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ptero-stats-widget.is-collapsed .ptero-stats-body {
+    display: none;
+}
+.ptero-stats-cell {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+.ptero-stats-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 2px;
+}
+.ptero-stats-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f8fafc;
+}

@@ -1,0 +1,14 @@
+{
+  "id": "announcement-banner",
+  "name": "Announcement Banner",
+  "version": "1.0.0",
+  "author": "JTG Studio & VoidStarkXD",
+  "type": "extension",
+  "description": "Displays a customizable panel-wide announcement banner with an Admin configuration page and live API.",
+  "backendEntry": "backend.mjs",
+  "frontendCss": "client.css",
+  "frontendJs": "client.js",
+  "adminRoute": "/admin/extensions/announcement-banner",
+  "builtin": true,
+  "category": "client"
+}

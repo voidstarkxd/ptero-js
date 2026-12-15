@@ -1,0 +1,226 @@
+<%- include('partials/header', { title: 'Store & Extensions', activeNav: 'browser', contentHeader: '<h1>Store &amp; Extensions<small>1-click built-in addons, Blueprint-style extensions, CSS theme packages, and remote GitHub catalog.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Store</li></ol>' }) %>
+
+<style>
+    .store-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .store-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .store-tab-btn { border: 1px solid #cbd5e1; background: #fff; color: #334155; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .store-tab-btn.is-active { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; margin-bottom: 22px; }
+    .store-card { display: flex; flex-direction: column; border-radius: 8px; margin-bottom: 0; border-top-width: 3px; }
+    .store-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .store-card-icon { width: 38px; height: 38px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; }
+    .store-card-actions { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+</style>
+
+<!-- Marketplace Toolbar -->
+<div class="box box-info">
+    <div class="box-body">
+        <div class="store-toolbar" style="margin-bottom:0;">
+            <div class="store-tabs" id="storeCategoryTabs">
+                <button type="button" class="store-tab-btn is-active" data-cat="all">All (<%= extensions.length %>)</button>
+                <button type="button" class="store-tab-btn" data-cat="theme"><i class="fa fa-paint-brush"></i> Themes</button>
+                <button type="button" class="store-tab-btn" data-cat="admin"><i class="fa fa-shield"></i> Admin Tools</button>
+                <button type="button" class="store-tab-btn" data-cat="client"><i class="fa fa-puzzle-piece"></i> Client Addons</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <input type="search" id="storeSearchInput" class="form-control input-sm" placeholder="Search extensions &amp; themes..." style="min-width:230px;">
+                <span class="label label-<%= (storeCatalog && storeCatalog.source === 'remote') ? 'success' : 'default' %>" title="<%= storeCatalog ? storeCatalog.catalogUrl : '' %>">
+                    <i class="fa fa-github"></i> Catalog: <%= (storeCatalog && storeCatalog.source === 'remote') ? 'Remote GitHub' : 'Local Fallback' %>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Extension & Theme Cards Grid -->
+<div class="store-grid" id="storeCardGrid">
+    <% for (const ext of extensions) {
+        const cat = ext.category || 'client';
+        const iconBg = cat === 'theme' ? '#e11d48' : (cat === 'admin' ? '#0284c7' : '#10b981');
+        const iconClass = ext.id === 'auto-suspender' ? 'fa-clock-o' : (ext.id === 'public-registration' ? 'fa-user-plus' : (ext.id === 'theme-pack' ? 'fa-paint-brush' : (ext.id === 'announcement-banner' ? 'fa-bullhorn' : (ext.id === 'server-stats-widget' ? 'fa-tachometer' : 'fa-puzzle-piece'))));
+    %>
+    <div class="box box-<%= ext.enabled ? 'success' : 'default' %> store-card" data-category="<%= cat %>" data-search="<%= (ext.name + ' ' + ext.id + ' ' + ext.description + ' ' + ext.author).toLowerCase() %>">
+        <div class="box-body" style="display:flex;flex-direction:column;flex:1;">
+            <div class="store-card-head">
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <span class="store-card-icon" style="background:<%= iconBg %>;"><i class="fa <%= iconClass %>"></i></span>
+                    <div>
+                        <h4 style="margin:0;font-weight:700;font-size:15px;"><%= ext.name %></h4>
+                        <small class="text-muted"><code>v<%= ext.version %></code> &middot; <%= ext.author %></small>
+                    </div>
+                </div>
+                <span class="label label-<%= ext.enabled ? 'success' : 'default' %>"><%= ext.enabled ? 'Active' : 'Disabled' %></span>
+            </div>
+            <p class="text-muted" style="font-size:13px;line-height:1.5;margin:6px 0 10px;"><%= ext.description %></p>
+            <div style="margin-bottom:8px;">
+                <span class="label label-info" style="text-transform:capitalize;"><%= cat %></span>
+                <% if (ext.builtin) { %><span class="label label-primary">Built-In</span><% } %>
+                <% if (ext.hasBackend) { %><span class="label label-default">API + Router</span><% } %>
+                <% if (ext.frontendCssUrl || ext.frontendJsUrl) { %><span class="label label-default">UI Injection</span><% } %>
+            </div>
+            <div class="store-card-actions">
+                <form action="/admin/browser/extensions/<%= ext.id %>/toggle" method="POST" style="display:inline;">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-xs <%= ext.enabled ? 'btn-warning' : 'btn-success' %>">
+                        <i class="fa fa-power-off"></i> <%= ext.enabled ? 'Disable' : 'Enable' %>
+                    </button>
+                </form>
+                <% if (ext.enabled && ext.adminRoute) { %>
+                <a href="<%= ext.adminRoute %>" class="btn btn-xs btn-info"><i class="fa fa-cog"></i> Configure</a>
+                <% } %>
+                <% if (!ext.builtin) { %>
+                <form action="/admin/browser/extensions/<%= ext.id %>/remove" method="POST" style="display:inline;margin-left:auto;" onsubmit="return confirm('Uninstall <%= ext.name %>?');">
+                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-trash"></i> Uninstall</button>
+                </form>
+                <% } %>
+            </div>
+        </div>
+    </div>
+    <% } %>
+</div>
+
+<!-- 1-Click Installers: ZIP / GitHub / CSS Theme Package -->
+<div class="row">
+    <div class="col-md-4">
+        <div class="box box-primary">
+            <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-file-archive-o"></i> Upload Extension <code>.zip</code></h3></div>
+            <form action="/admin/browser/extensions/upload-zip?_token=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="form-group">
+                        <label>Extension Archive (<code>.zip</code> with <code>manifest.json</code>)</label>
+                        <input type="file" name="extension_zip" accept=".zip" class="form-control input-sm" required>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fa fa-upload"></i> Upload &amp; Install .zip</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="box box-success">
+            <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-github"></i> Install from GitHub URL</h3></div>
+            <form action="/admin/browser/extensions/install-url" method="POST">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="form-group">
+                        <label>GitHub Repository or Direct <code>.zip</code> URL</label>
+                        <input type="url" name="extension_url" class="form-control input-sm" placeholder="https://github.com/user/my-ptero-extension" required>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-sm btn-success btn-block"><i class="fa fa-cloud-download"></i> Fetch &amp; Install</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="box box-warning">
+            <div class="box-header with-border"><h3 class="box-title"><i class="fa fa-css3"></i> Blueprint / CSS Theme Importer</h3></div>
+            <form action="/admin/browser/extensions/upload-css?_token=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="_token" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label>Theme Name</label>
+                        <input type="text" name="theme_name" class="form-control input-sm" placeholder="My Blueprint Theme" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>CSS Stylesheet (<code>.css</code>)</label>
+                        <input type="file" name="theme_css" accept=".css,text/css" class="form-control input-sm" required>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-sm btn-warning btn-block"><i class="fa fa-magic"></i> Import CSS Theme</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Official Compiled Frontend Theme Bundles -->
+<div class="row">
+    <div class="col-xs-12">
+        <div class="box box-default">
+            <div class="box-header with-border">
+                <h3 class="box-title"><i class="fa fa-desktop"></i> Official Compiled React Frontend Themes</h3>
+                <div class="box-tools">
+                    <% if (activeThemeId) { %>
+                    <form action="/admin/browser/deactivate" method="POST" style="display:inline;">
+                        <input type="hidden" name="_token" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-xs btn-default"><i class="fa fa-undo"></i> Reset to Default Pterodactyl</button>
+                    </form>
+                    <% } %>
+                </div>
+            </div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        <tr><th>Theme</th><th>Version</th><th>Author</th><th>Status</th><th class="text-right">Action</th></tr>
+                        <% for (const item of catalog.items) {
+                            const isInstalled = Boolean(installedMap[item.id]);
+                            const isActive = activeThemeId === item.id;
+                        %>
+                        <tr>
+                            <td><strong><%= item.name %></strong><br><small class="text-muted"><%= item.summary %></small></td>
+                            <td><code><%= item.version %></code></td>
+                            <td><%= item.author %></td>
+                            <td>
+                                <% if (isActive) { %><span class="label label-success">Active</span>
+                                <% } else if (isInstalled) { %><span class="label label-info">Installed</span>
+                                <% } else { %><span class="label label-default">Available</span><% } %>
+                            </td>
+                            <td class="text-right" style="white-space:nowrap;">
+                                <% if (!isInstalled) { %>
+                                <form action="/admin/browser/<%= item.id %>/install" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-primary">Install</button>
+                                </form>
+                                <% } else if (!isActive) { %>
+                                <form action="/admin/browser/<%= item.id %>/activate" method="POST" style="display:inline;">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-xs btn-success">Activate</button>
+                                </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var activeCat = 'all';
+    var searchEl = document.getElementById('storeSearchInput');
+    var cards = Array.from(document.querySelectorAll('#storeCardGrid .store-card'));
+    var tabs = Array.from(document.querySelectorAll('#storeCategoryTabs .store-tab-btn'));
+
+    function applyFilter() {
+        var q = (searchEl && searchEl.value || '').trim().toLowerCase();
+        cards.forEach(function(card) {
+            var catOk = activeCat === 'all' || card.dataset.category === activeCat;
+            var qOk = !q || (card.dataset.search || '').indexOf(q) !== -1;
+            card.style.display = (catOk && qOk) ? '' : 'none';
+        });
+    }
+
+    tabs.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            tabs.forEach(function(t) { t.classList.remove('is-active'); });
+            btn.classList.add('is-active');
+            activeCat = btn.dataset.cat || 'all';
+            applyFilter();
+        });
+    });
+    if (searchEl) searchEl.addEventListener('input', applyFilter);
+});
+</script>
+
+<%- include('partials/footer') %>

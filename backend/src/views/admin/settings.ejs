@@ -1,0 +1,154 @@
+<%- include('partials/header', { title: 'Settings', activeNav: 'settings', contentHeader: '<h1>Panel Settings<small>Configure Pterodactyl to your liking.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Settings</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-xs-12">
+        <div class="box">
+            <div class="box-header with-border">
+                <h3 class="box-title">Panel Settings</h3>
+            </div>
+            <form action="/admin/settings" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="box-body">
+                    <div class="row">
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Company Name</label>
+                            <div>
+                                <input type="text" class="form-control" name="app:name" value="<%= settings['settings:app:name'] || 'Pterodactyl' %>" />
+                                <p class="text-muted"><small>This is the name that is used throughout the panel.</small></p>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Require 2-Factor Authentication</label>
+                            <div>
+                                <% const level = Number(settings['settings:pterodactyl:auth:2fa_required'] || 0); %>
+                                <div class="btn-group" data-toggle="buttons">
+                                    <label class="btn btn-primary <%= level === 0 ? 'active' : '' %>">
+                                        <input type="radio" name="pterodactyl:auth:2fa_required" autocomplete="off" value="0" <%= level === 0 ? 'checked' : '' %>> Not Required
+                                    </label>
+                                    <label class="btn btn-primary <%= level === 1 ? 'active' : '' %>">
+                                        <input type="radio" name="pterodactyl:auth:2fa_required" autocomplete="off" value="1" <%= level === 1 ? 'checked' : '' %>> Admin Only
+                                    </label>
+                                    <label class="btn btn-primary <%= level === 2 ? 'active' : '' %>">
+                                        <input type="radio" name="pterodactyl:auth:2fa_required" autocomplete="off" value="2" <%= level === 2 ? 'checked' : '' %>> All Users
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Default Java Runtime</label>
+                            <div>
+                                <select name="java:default_path" class="form-control">
+                                    <option value="">Auto-Select Compatible Runtime</option>
+                                    <% for (const rt of javaRuntimes) { %>
+                                    <option value="<%= rt.path %>" <%= settings['settings:java:default_path'] === rt.path ? 'selected' : '' %>>Java <%= rt.majorVersion %> (<%= rt.rawVersion %>) - <%= rt.path %></option>
+                                    <% } %>
+                                </select>
+                                <p class="text-muted"><small>Default Java executable for Minecraft servers when set to auto-detect.</small></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr style="border-top-color:#3c4b5c;margin:15px 0 20px;">
+
+                    <div class="row">
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Public User Registration</label>
+                            <div>
+                                <% const regRaw = String(settings['settings:auth:public_registration'] || 'disabled').trim().toLowerCase();
+                                   const isPublicRegOn = regRaw === 'enabled' || regRaw === '1' || regRaw === 'true'; %>
+                                <div class="btn-group" data-toggle="buttons">
+                                    <label class="btn btn-primary <%= !isPublicRegOn ? 'active' : '' %>">
+                                        <input type="radio" name="auth:public_registration" autocomplete="off" value="disabled" <%= !isPublicRegOn ? 'checked' : '' %>> Disabled
+                                    </label>
+                                    <label class="btn btn-primary <%= isPublicRegOn ? 'active' : '' %>">
+                                        <input type="radio" name="auth:public_registration" autocomplete="off" value="enabled" <%= isPublicRegOn ? 'checked' : '' %>> Enabled
+                                    </label>
+                                </div>
+                                <p class="text-muted" style="margin-top:8px;">
+                                    <small>Default: Disabled. When enabled, visitors see a "Create an account" link on the Login page and can register standard user accounts (<code>root_admin = 0</code>) at <code>/auth/register</code>.</small>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Cloudflare Turnstile Site Key (Optional)</label>
+                            <div>
+                                <input type="text" class="form-control" name="turnstile:site_key" value="<%= settings['settings:turnstile:site_key'] || '' %>" placeholder="0x4AAAAAAA..." />
+                                <p class="text-muted"><small>Public site key rendered on <code>/auth/register</code> when both Site Key and Secret Key are set.</small></p>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Cloudflare Turnstile Secret Key (Optional)</label>
+                            <div>
+                                <input type="password" class="form-control" name="turnstile:secret_key" value="<%= settings['settings:turnstile:secret_key'] || '' %>" placeholder="0x4AAAAAAA..." autocomplete="new-password" />
+                                <p class="text-muted"><small>Server-side secret verified against Cloudflare Turnstile during public registration.</small></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row" id="public-registration-extra" style="margin-top:8px;">
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Block Disposable Emails</label>
+                            <div>
+                                <% const isDispBlocked = String(settings['settings:auth:block_disposable_emails'] || 'disabled').toLowerCase() === 'enabled'; %>
+                                <div class="btn-group" data-toggle="buttons">
+                                    <label class="btn btn-primary <%= !isDispBlocked ? 'active' : '' %>">
+                                        <input type="radio" name="auth:block_disposable_emails" autocomplete="off" value="disabled" <%= !isDispBlocked ? 'checked' : '' %>> Disabled
+                                    </label>
+                                    <label class="btn btn-primary <%= isDispBlocked ? 'active' : '' %>">
+                                        <input type="radio" name="auth:block_disposable_emails" autocomplete="off" value="enabled" <%= isDispBlocked ? 'checked' : '' %>> Enabled
+                                    </label>
+                                </div>
+                                <p class="text-muted" style="margin-top:6px;"><small>Blocks common temporary/throwaway email domains during public registration.</small></p>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-8">
+                            <label class="control-label">Store Remote Catalog URL (<code>catalog.json</code>)</label>
+                            <div>
+                                <input type="url" class="form-control" name="store:catalog_url" value="<%= settings['settings:store:catalog_url'] || 'https://raw.githubusercontent.com/voidstarkxd/ptero-js/refs/heads/main/registry/catalog.json' %>" placeholder="https://raw.githubusercontent.com/voidstarkxd/ptero-js/refs/heads/main/registry/catalog.json" />
+                                <p class="text-muted"><small>Remote GitHub catalog fetched by Admin &rarr; Store (falls back automatically to local <code>registry/catalog.json</code>).</small></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr style="border-top-color:#3c4b5c;margin:15px 0 20px;">
+
+                    <div class="row">
+                        <div class="form-group col-md-6">
+                            <label class="control-label">Playit.gg Tunnel Integration</label>
+                            <div>
+                                <% const isPlayitOn = String(settings['settings:playit:enabled'] || '0') === '1' || String(settings['settings:playit:enabled'] || '0') === 'true'; %>
+                                <div class="btn-group" data-toggle="buttons">
+                                    <label class="btn btn-primary <%= !isPlayitOn ? 'active' : '' %>">
+                                        <input type="radio" name="playit:enabled" autocomplete="off" value="0" <%= !isPlayitOn ? 'checked' : '' %>> Disabled
+                                    </label>
+                                    <label class="btn btn-primary <%= isPlayitOn ? 'active' : '' %>">
+                                        <input type="radio" name="playit:enabled" autocomplete="off" value="1" <%= isPlayitOn ? 'checked' : '' %>> Enabled
+                                    </label>
+                                </div>
+                                <p class="text-muted" style="margin-top:8px;">
+                                    <small>Disabled by default. Enable to unlock the Playit.gg PM2 tab in Admin and all server pages. Disabling immediately hides all Playit.gg options and stops any running Playit.gg agents.</small>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="control-label">Themes &amp; Extensions Engine</label>
+                            <div>
+                                <a href="/admin/browser" class="btn btn-default">
+                                    <i class="fa fa-puzzle-piece"></i> Open Browser &amp; Blueprint Extensions
+                                </a>
+                                <p class="text-muted" style="margin-top:8px;">
+                                    <small>Active theme: <strong><%= activeTheme ? activeTheme.name : 'Default Pterodactyl' %></strong>. Toggle built-in extensions or install .zip / GitHub extensions with one click.</small>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-sm btn-primary pull-right">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

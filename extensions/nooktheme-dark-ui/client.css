@@ -1,0 +1,58 @@
+:root {
+    --nook-canvas: #0f0f12;
+    --nook-sidebar: #16161c;
+    --nook-surface: #1d1d24;
+    --nook-border: rgba(255, 255, 255, 0.08);
+    --nook-accent: #c72510;
+    --nook-accent-hover: #e03119;
+}
+
+body.bg-neutral-800,
+body.bg-neutral-900 {
+    background-color: var(--nook-canvas) !important;
+    background-image: radial-gradient(circle at 15% 0%, rgba(199, 37, 16, 0.12), transparent 40%),
+                      radial-gradient(circle at 85% 100%, rgba(56, 189, 248, 0.06), transparent 45%) !important;
+    color: #e5e7eb !important;
+}
+
+#app nav,
+#app header {
+    background-color: var(--nook-sidebar) !important;
+    border-bottom: 1px solid var(--nook-border) !important;
+}
+
+#app .bg-neutral-700,
+#app .bg-neutral-800 {
+    background-color: var(--nook-surface) !important;
+    border-color: var(--nook-border) !important;
+}
+
+#app button[type="submit"],
+#app .bg-primary-500,
+#app .bg-cyan-600 {
+    background-color: var(--nook-accent) !important;
+    border-color: var(--nook-accent) !important;
+}
+
+#app button[type="submit"]:hover,
+#app .bg-primary-500:hover,
+#app .bg-cyan-600:hover {
+    background-color: var(--nook-accent-hover) !important;
+}
+
+.ptero-nook-badge {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 9000;
+    background: rgba(22, 22, 28, 0.92);
+    border: 1px solid rgba(199, 37, 16, 0.45);
+    color: #f3f4f6;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}

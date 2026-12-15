@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html<% if (typeof activeTheme !== 'undefined' && activeTheme && activeTheme.id) { %> data-ptero-theme="<%= activeTheme.id %>"<% } %>>
+    <head>
+        <title><%= siteConfiguration.name %></title>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+        <meta name="csrf-token" content="<%= csrfToken %>">
+        <meta name="robots" content="noindex">
+        <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png">
+        <link rel="icon" type="image/png" href="/favicons/favicon-32x32.png" sizes="32x32">
+        <link rel="icon" type="image/png" href="/favicons/favicon-16x16.png" sizes="16x16">
+        <link rel="manifest" href="/favicons/manifest.json">
+        <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#bc6e3c">
+        <link rel="shortcut icon" href="/favicons/favicon.ico">
+        <meta name="msapplication-config" content="/favicons/browserconfig.xml">
+        <meta name="theme-color" content="<%= (typeof activeTheme !== 'undefined' && activeTheme) ? '#121212' : '#0e4688' %>">
+        <% if (pterodactylUser) { %>
+        <script>
+            window.PterodactylUser = <%- JSON.stringify(pterodactylUser) %>;
+        </script>
+        <% } %>
+        <script>
+            window.SiteConfiguration = <%- JSON.stringify(siteConfiguration) %>;
+        </script>
+        <% if (typeof activeTheme !== 'undefined' && activeTheme && activeTheme.clientCssUrl) { %>
+        <link rel="stylesheet" href="<%= activeTheme.clientCssUrl %>" data-ptero-theme-style="<%= activeTheme.id %>">
+        <% } %>
+        <% if (typeof activeExtensions !== 'undefined' && activeExtensions && Array.isArray(activeExtensions.styles)) { %>
+            <% for (const extStyle of activeExtensions.styles) { %>
+        <link rel="stylesheet" href="<%= extStyle.url %>" data-ptero-extension-style="<%= extStyle.id %>">
+            <% } %>
+        <% } %>
+    </head>
+    <body class="<%= bodyClass %>">
+        <% if (!isAuthRoute) { %><div id="modal-portal"></div><% } %>
+        <div id="app"></div>
+        <footer style="text-align:center;font-size:11px;color:#718096;padding:10px 16px 16px;">
+            Pterodactyl&reg; Panel v1.15.2 (MIT License) &bull; Ptero-JS by Jishnu (JTG Studio 2026) &amp; VoidStarkXD
+        </footer>
+        <script src="<%= mainBundleSrc %>" crossorigin="anonymous"></script>
+        <% if (!isAuthRoute && playitEnabled) { %><script src="/assets/playit-panel.js" defer></script><% } %>
+        <% if (typeof activeTheme !== 'undefined' && activeTheme && activeTheme.clientJsUrl) { %><script src="<%= activeTheme.clientJsUrl %>" defer></script><% } %>
+        <% if (typeof activeExtensions !== 'undefined' && activeExtensions && Array.isArray(activeExtensions.scripts)) { %>
+            <% for (const extScript of activeExtensions.scripts) { %>
+        <script src="<%= extScript.url %>" data-ptero-extension-script="<%= extScript.id %>" defer></script>
+            <% } %>
+        <% } %>
+    </body>
+</html>

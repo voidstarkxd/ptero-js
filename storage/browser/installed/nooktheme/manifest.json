@@ -1,0 +1,13 @@
+{
+  "id": "nooktheme",
+  "type": "theme",
+  "mode": "frontend-bundle",
+  "name": "NookTheme",
+  "version": "1.4.0-1.15.2",
+  "author": "Nookure (Official Release)",
+  "upstream": "https://github.com/Nookure/NookTheme/releases/tag/theme-1.4.0-1.15.2",
+  "license": "MIT",
+  "entry": {
+    "assetsManifest": "assets/manifest.json"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "public-registration",
+  "name": "Public Registration & Turnstile",
+  "version": "1.0.0",
+  "category": "admin",
+  "author": "VoidStarkXD & JTG Studio",
+  "description": "1-click control center for public user self-registration (/auth/register), Cloudflare Turnstile bot protection, and disposable-email domain blocking.",
+  "backendEntry": "backend.mjs",
+  "adminRoute": "/admin/extensions/public-registration"
+}

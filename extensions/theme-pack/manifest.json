@@ -1,0 +1,11 @@
+{
+  "id": "theme-pack",
+  "name": "Custom Branding & Theme Pack",
+  "version": "1.0.0",
+  "category": "theme",
+  "author": "VoidStarkXD & JTG Studio",
+  "description": "Switch between Midnight Obsidian, NookTheme Crimson, and Cyber Emerald presets, customize primary accent colors, upload custom logos/backgrounds, and inject custom CSS.",
+  "backendEntry": "backend.mjs",
+  "frontendJs": "client.js",
+  "adminRoute": "/admin/extensions/theme-pack"
+}

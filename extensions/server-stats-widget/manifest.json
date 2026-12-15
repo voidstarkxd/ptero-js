@@ -1,0 +1,13 @@
+{
+  "id": "server-stats-widget",
+  "name": "Server Resource Stats Widget",
+  "version": "1.0.0",
+  "author": "JTG Studio & VoidStarkXD",
+  "type": "extension",
+  "description": "Adds a live, collapsible host & node resource HUD widget (CPU load, RAM usage, uptime, nodes, and servers) to the client panel.",
+  "backendEntry": "backend.mjs",
+  "frontendCss": "client.css",
+  "frontendJs": "client.js",
+  "builtin": true,
+  "category": "client"
+}

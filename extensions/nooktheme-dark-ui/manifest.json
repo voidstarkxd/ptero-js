@@ -1,0 +1,12 @@
+{
+  "id": "nooktheme-dark-ui",
+  "name": "NookTheme Dark UI",
+  "version": "1.0.0",
+  "author": "JTG Studio & VoidStarkXD",
+  "type": "theme",
+  "description": "High-contrast obsidian & crimson NookTheme-inspired dark glass overlay for the Client Panel and Auth screens.",
+  "frontendCss": "client.css",
+  "frontendJs": "client.js",
+  "builtin": true,
+  "category": "theme"
+}

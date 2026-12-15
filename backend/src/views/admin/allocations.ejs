@@ -1,0 +1,141 @@
+<%- include('partials/header', { title: 'Allocations', activeNav: 'allocations', contentHeader: '<h1>Node Allocations<small>Manage IP and port allocations across Local and External Wings nodes.</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li class="active">Allocations</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-sm-8">
+        <div class="box box-primary">
+            <div class="box-header with-border">
+                <h3 class="box-title">Existing Allocations (<%= node.name %>)</h3>
+                <div class="box-tools pull-right" style="display:flex;gap:8px;align-items:center;">
+                    <% if (typeof nodes !== 'undefined' && nodes.length > 1) { %>
+                    <select class="form-control input-sm" style="width:auto;display:inline-block;" onchange="window.location.href='/admin/allocations?node_id=' + this.value;">
+                        <% for (const n of nodes) { %>
+                        <option value="<%= n.id %>" <%= Number(n.id) === Number(node.id) ? 'selected' : '' %>>#<%= n.id %> <%= n.name %> (<%= n.id === 1 ? 'Local' : 'Wings' %>)</option>
+                        <% } %>
+                    </select>
+                    <% } %>
+                    <form id="massDeleteAllocationsForm" action="/admin/allocations/delete-mass" method="POST" style="display:inline;">
+                        <button type="submit" id="massDeleteAllocationsBtn" class="btn btn-xs btn-danger" disabled>
+                            <i class="fa fa-trash-o"></i> Delete Selected (<span id="selectedAllocationsCount">0</span>)
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        <tr>
+                            <th class="text-center" style="width: 36px;">
+                                <input type="checkbox" id="selectAllAllocations" title="Select all unused allocations" aria-label="Select all unused allocations">
+                            </th>
+                            <th>IP Address</th>
+                            <th>IP Alias</th>
+                            <th>Port</th>
+                            <th>Assigned To</th>
+                            <th></th>
+                        </tr>
+                        <% for (const a of allocations) { %>
+                        <tr>
+                            <td class="text-center">
+                                <% if (!a.server_id) { %>
+                                    <input type="checkbox" class="allocation-checkbox" name="ids" value="<%= a.id %>" form="massDeleteAllocationsForm" aria-label="Select allocation <%= a.ip %>:<%= a.port %>">
+                                <% } else { %>
+                                    <input type="checkbox" disabled title="In use by <%= a.server_name || 'server' %>" aria-label="Allocation in use by server">
+                                <% } %>
+                            </td>
+                            <td><code><%= a.ip %></code></td>
+                            <td><%= a.ip_alias || '-' %></td>
+                            <td><code><%= a.port %></code></td>
+                            <td>
+                                <% if (a.server_name) { %>
+                                    <a href="/admin/servers/view/<%= a.server_id %>"><%= a.server_name %></a>
+                                <% } else { %>
+                                    <span class="label label-default">Unassigned</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (!a.server_id) { %>
+                                <form action="/admin/allocations/delete/<%= a.id %>" method="POST" style="display:inline;">
+                                    <button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-trash-o"></i></button>
+                                </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="box box-success">
+            <div class="box-header with-border"><h3 class="box-title">Assign New Allocations</h3></div>
+            <form action="/admin/allocations" method="POST">
+                <input type="hidden" name="node_id" value="<%= node.id %>">
+                <div class="box-body">
+                    <div class="form-group">
+                        <label>Target Node</label>
+                        <input type="text" class="form-control" value="#<%= node.id %> — <%= node.name %> (<%= node.fqdn %>)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>IP Address</label>
+                        <input type="text" name="ip" class="form-control" value="0.0.0.0" required>
+                    </div>
+                    <div class="form-group">
+                        <label>IP Alias (Optional)</label>
+                        <input type="text" name="ip_alias" class="form-control" placeholder="play.example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Ports (Single or Range, e.g. 25576-25580)</label>
+                        <input type="text" name="ports" class="form-control" placeholder="25576" required>
+                    </div>
+                </div>
+                <div class="box-footer">
+                    <button type="submit" class="btn btn-success btn-sm pull-right">Submit</button>
+                </div>
+            </form>
+        </div>
+        <div class="box box-info">
+            <div class="box-header with-border"><h3 class="box-title">Hybrid Node Support</h3></div>
+            <div class="box-body">
+                <p class="text-muted small">Manage local ports on <strong>Node #1</strong> or add remote Wings servers via <a href="/admin/nodes">Nodes</a>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var selectAll = document.getElementById('selectAllAllocations');
+    var deleteBtn = document.getElementById('massDeleteAllocationsBtn');
+    var countEl = document.getElementById('selectedAllocationsCount');
+    var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.allocation-checkbox'));
+
+    if (!selectAll || !deleteBtn || !countEl) return;
+
+    function syncState() {
+        var selectable = checkboxes.filter(function (cb) { return !cb.disabled; });
+        var checked = selectable.filter(function (cb) { return cb.checked; });
+        countEl.textContent = String(checked.length);
+        deleteBtn.disabled = checked.length === 0;
+        selectAll.disabled = selectable.length === 0;
+        selectAll.checked = selectable.length > 0 && checked.length === selectable.length;
+        selectAll.indeterminate = checked.length > 0 && checked.length < selectable.length;
+    }
+
+    selectAll.addEventListener('change', function () {
+        var nextState = selectAll.checked;
+        checkboxes.forEach(function (cb) {
+            if (!cb.disabled) cb.checked = nextState;
+        });
+        syncState();
+    });
+
+    checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', syncState);
+    });
+
+    syncState();
+})();
+</script>
+
+<%- include('partials/footer') %>

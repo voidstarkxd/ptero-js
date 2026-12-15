@@ -1,0 +1,351 @@
+<%- include('partials/header', { title: 'Node: ' + node.name, activeNav: 'nodes', contentHeader: '<h1>' + node.name + '<small>' + (isExternal ? 'External Wings Daemon' : 'Local Non-Docker Engine') + ' &middot; ' + node.fqdn + '</small></h1><ol class="breadcrumb"><li><a href="/admin">Admin</a></li><li><a href="/admin/nodes">Nodes</a></li><li class="active">' + node.name + '</li></ol>' }) %>
+
+<div class="row">
+    <div class="col-xs-12">
+        <div class="nav-tabs-custom">
+            <ul class="nav nav-tabs">
+                <li class="<%= activeTab === 'about' ? 'active' : '' %>"><a href="#tab_about" data-toggle="tab"><i class="fa fa-info-circle"></i> About</a></li>
+                <li class="<%= activeTab === 'settings' ? 'active' : '' %>"><a href="#tab_settings" data-toggle="tab"><i class="fa fa-sliders"></i> Settings</a></li>
+                <li class="<%= activeTab === 'config' ? 'active' : '' %>"><a href="#tab_config" data-toggle="tab"><i class="fa fa-file-code-o"></i> Configuration</a></li>
+                <li class="<%= activeTab === 'allocation' ? 'active' : '' %>"><a href="#tab_allocation" data-toggle="tab"><i class="fa fa-plug"></i> Allocation (<%= allocations.length %>)</a></li>
+                <li class="<%= activeTab === 'servers' ? 'active' : '' %>"><a href="#tab_servers" data-toggle="tab"><i class="fa fa-server"></i> Servers (<%= servers.length %>)</a></li>
+            </ul>
+            <div class="tab-content">
+                <!-- TAB 1: ABOUT -->
+                <div class="tab-pane <%= activeTab === 'about' ? 'active' : '' %>" id="tab_about">
+                    <div class="row">
+                        <div class="col-md-7">
+                            <div class="box box-primary">
+                                <div class="box-header with-border">
+                                    <h3 class="box-title">Node Information</h3>
+                                    <div class="box-tools">
+                                        <button type="button" id="btnCheckHealth" class="btn btn-xs btn-info"><i class="fa fa-heartbeat"></i> Run Health Check</button>
+                                    </div>
+                                </div>
+                                <div class="box-body table-responsive no-padding">
+                                    <table class="table table-hover">
+                                        <tbody>
+                                            <tr>
+                                                <td style="width:35%;"><strong>Engine Type</strong></td>
+                                                <td>
+                                                    <% if (isExternal) { %>
+                                                        <span class="label label-info">External Wings Daemon (Node #<%= node.id %>)</span>
+                                                    <% } else { %>
+                                                        <span class="label label-success">Local Non-Docker Engine (Node #1)</span>
+                                                    <% } %>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Daemon Status</strong></td>
+                                                <td id="healthStatusCell">
+                                                    <span class="ptero-heartbeat <%= isExternal ? 'checking' : 'online' %>"></span>
+                                                    <span><%= isExternal ? 'Click Health Check or wait...' : 'Online (Built-in ServerProcessManager)' %></span>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Daemon Version</strong></td>
+                                                <td id="daemonVersionCell"><code><%= isExternal ? 'Checking...' : 'ptero-js v1.15.2 (Node.js ' + nodeVersion + ')' %></code></td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Node UUID</strong></td>
+                                                <td><code><%= node.uuid %></code></td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Endpoint</strong></td>
+                                                <td><code><%= node.scheme %>://<%= node.fqdn %>:<%= node.daemonListen %></code> (SFTP: <code><%= node.daemonSFTP %></code>)</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="box box-info">
+                                <div class="box-header with-border"><h3 class="box-title">Resource Allocation</h3></div>
+                                <div class="box-body">
+                                    <%
+                                        const memPct = node.memory > 0 ? Math.min(100, Math.round((usedMemory / node.memory) * 100)) : 0;
+                                        const diskPct = node.disk > 0 ? Math.min(100, Math.round((usedDisk / node.disk) * 100)) : 0;
+                                    %>
+                                    <p><strong>Memory Allocated:</strong> <%= usedMemory %> MB / <%= node.memory %> MB (<%= memPct %>%)</p>
+                                    <div class="progress progress-sm active">
+                                        <div class="progress-bar progress-bar-aqua progress-bar-striped" style="width:<%= memPct %>%"></div>
+                                    </div>
+                                    <p style="margin-top:14px;"><strong>Disk Allocated:</strong> <%= usedDisk %> MB / <%= node.disk %> MB (<%= diskPct %>%)</p>
+                                    <div class="progress progress-sm active">
+                                        <div class="progress-bar progress-bar-green progress-bar-striped" style="width:<%= diskPct %>%"></div>
+                                    </div>
+                                    <p style="margin-top:14px;"><strong>Total Assigned Servers:</strong> <span class="badge bg-blue"><%= servers.length %></span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: SETTINGS -->
+                <div class="tab-pane <%= activeTab === 'settings' ? 'active' : '' %>" id="tab_settings">
+                    <form action="/admin/nodes/view/<%= node.id %>/settings" method="POST">
+                        <input type="hidden" name="_token" value="<%= csrfToken %>">
+                        <div class="row">
+                            <div class="form-group col-md-6">
+                                <label>Node Name</label>
+                                <input type="text" name="name" class="form-control" value="<%= node.name %>" required>
+                            </div>
+                            <div class="form-group col-md-6">
+                                <label>FQDN / Public IP</label>
+                                <input type="text" name="fqdn" class="form-control" value="<%= node.fqdn %>" required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-3">
+                                <label>Communicate Over SSL</label>
+                                <select name="scheme" class="form-control">
+                                    <option value="https" <%= node.scheme === 'https' ? 'selected' : '' %>>HTTPS (SSL)</option>
+                                    <option value="http" <%= node.scheme === 'http' ? 'selected' : '' %>>HTTP</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Behind Proxy</label>
+                                <select name="behind_proxy" class="form-control">
+                                    <option value="0" <%= !node.behind_proxy ? 'selected' : '' %>>Not Behind Proxy</option>
+                                    <option value="1" <%= node.behind_proxy ? 'selected' : '' %>>Behind Proxy</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Public Visibility</label>
+                                <select name="public" class="form-control">
+                                    <option value="1" <%= node.public ? 'selected' : '' %>>Public</option>
+                                    <option value="0" <%= !node.public ? 'selected' : '' %>>Private</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Maintenance Mode</label>
+                                <select name="maintenance_mode" class="form-control">
+                                    <option value="0" <%= !node.maintenance_mode ? 'selected' : '' %>>Disabled</option>
+                                    <option value="1" <%= node.maintenance_mode ? 'selected' : '' %>>Enabled</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-3">
+                                <label>Total Memory (MB)</label>
+                                <input type="number" name="memory" class="form-control" value="<%= node.memory %>" required>
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Memory Over-Allocation (%)</label>
+                                <input type="number" name="memory_overallocate" class="form-control" value="<%= node.memory_overallocate || 0 %>">
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Total Disk Space (MB)</label>
+                                <input type="number" name="disk" class="form-control" value="<%= node.disk %>" required>
+                            </div>
+                            <div class="form-group col-md-3">
+                                <label>Disk Over-Allocation (%)</label>
+                                <input type="number" name="disk_overallocate" class="form-control" value="<%= node.disk_overallocate || 0 %>">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-4">
+                                <label>Daemon API Port</label>
+                                <input type="number" name="daemonListen" class="form-control" value="<%= node.daemonListen %>" required>
+                            </div>
+                            <div class="form-group col-md-4">
+                                <label>Daemon SFTP Port</label>
+                                <input type="number" name="daemonSFTP" class="form-control" value="<%= node.daemonSFTP %>" required>
+                            </div>
+                            <div class="form-group col-md-4">
+                                <label>Daemon Server File Directory</label>
+                                <input type="text" name="daemonBase" class="form-control" value="<%= node.daemonBase || '/var/lib/pterodactyl/volumes' %>">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save Node Settings</button>
+                        <% if (isExternal && servers.length === 0) { %>
+                        <button type="submit" formaction="/admin/nodes/<%= node.id %>/delete" class="btn btn-danger pull-right" onclick="return confirm('Delete this external node?');"><i class="fa fa-trash"></i> Delete Node</button>
+                        <% } %>
+                    </form>
+                </div>
+
+                <!-- TAB 3: CONFIGURATION (config.yml + Auto-Deploy) -->
+                <div class="tab-pane <%= activeTab === 'config' ? 'active' : '' %>" id="tab_config">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="box box-primary">
+                                <div class="box-header with-border">
+                                    <h3 class="box-title">Configuration File (<code>/etc/pterodactyl/config.yml</code>)</h3>
+                                    <div class="box-tools">
+                                        <button type="button" class="btn btn-xs btn-primary" onclick="copyTextById('wingsConfigYaml', this)"><i class="fa fa-copy"></i> Copy config.yml</button>
+                                    </div>
+                                </div>
+                                <div class="box-body">
+                                    <pre id="wingsConfigYaml" style="max-height:420px;overflow:auto;background:#0f172a;color:#e2e8f0;border:1px solid #334155;padding:12px;"><%= configYaml %></pre>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="box box-success">
+                                <div class="box-header with-border">
+                                    <h3 class="box-title">Auto-Deploy Command</h3>
+                                </div>
+                                <div class="box-body">
+                                    <p class="text-muted small">Run this on your remote Wings VPS to auto-configure <code>/etc/pterodactyl/config.yml</code> in one step:</p>
+                                    <pre id="autoDeployCmd" style="white-space:pre-wrap;word-break:break-all;background:#0f172a;color:#38bdf8;border:1px solid #334155;padding:10px;font-size:12px;"><%= autoDeployCommand %></pre>
+                                    <button type="button" class="btn btn-sm btn-success btn-block" onclick="copyTextById('autoDeployCmd', this)">
+                                        <i class="fa fa-terminal"></i> Copy Auto-Deploy Command
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: ALLOCATIONS -->
+                <div class="tab-pane <%= activeTab === 'allocation' ? 'active' : '' %>" id="tab_allocation">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="box box-primary">
+                                <div class="box-header with-border"><h3 class="box-title">Existing Allocations</h3></div>
+                                <div class="box-body table-responsive no-padding">
+                                    <table class="table table-hover">
+                                        <tbody>
+                                            <tr><th>IP Address</th><th>IP Alias</th><th>Port</th><th>Assigned To</th><th class="text-right">Action</th></tr>
+                                            <% for (const a of allocations) { %>
+                                            <tr>
+                                                <td><code><%= a.ip %></code></td>
+                                                <td>
+                                                    <form action="/admin/nodes/view/<%= node.id %>/allocations/<%= a.id %>/alias" method="POST" style="display:flex;gap:4px;">
+                                                        <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                                        <input type="text" name="ip_alias" value="<%= a.ip_alias || '' %>" class="form-control input-sm" placeholder="play.example.com" style="max-width:170px;">
+                                                        <button type="submit" class="btn btn-xs btn-default">Save</button>
+                                                    </form>
+                                                </td>
+                                                <td><code><%= a.port %></code></td>
+                                                <td>
+                                                    <% if (a.server_id) { %>
+                                                        <a href="/admin/servers/view/<%= a.server_id %>"><%= a.server_name || ('Server #' + a.server_id) %></a>
+                                                    <% } else { %>
+                                                        <span class="label label-default">Unassigned</span>
+                                                    <% } %>
+                                                </td>
+                                                <td class="text-right">
+                                                    <% if (!a.server_id) { %>
+                                                    <form action="/admin/nodes/view/<%= node.id %>/allocations/<%= a.id %>/delete" method="POST" style="display:inline;">
+                                                        <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                                        <button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-trash"></i></button>
+                                                    </form>
+                                                    <% } %>
+                                                </td>
+                                            </tr>
+                                            <% } %>
+                                            <% if (!allocations.length) { %>
+                                            <tr><td colspan="5" class="text-center text-muted">No allocations created for this node yet.</td></tr>
+                                            <% } %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="box box-success">
+                                <div class="box-header with-border"><h3 class="box-title">Assign New Allocations</h3></div>
+                                <form action="/admin/nodes/view/<%= node.id %>/allocations" method="POST">
+                                    <input type="hidden" name="_token" value="<%= csrfToken %>">
+                                    <div class="box-body">
+                                        <div class="form-group">
+                                            <label>IP Address</label>
+                                            <input type="text" name="ip" class="form-control" value="0.0.0.0" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>IP Alias (Optional)</label>
+                                            <input type="text" name="ip_alias" class="form-control" placeholder="node1.example.com">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Ports (Single, Comma-Separated, or Range)</label>
+                                            <input type="text" name="ports" class="form-control" placeholder="25565-25575, 19132" required>
+                                            <p class="text-muted small">Supports ranges like <code>25565-25575</code> (up to 100 ports per batch).</p>
+                                        </div>
+                                    </div>
+                                    <div class="box-footer">
+                                        <button type="submit" class="btn btn-success btn-block"><i class="fa fa-plus"></i> Add Allocations</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 5: SERVERS -->
+                <div class="tab-pane <%= activeTab === 'servers' ? 'active' : '' %>" id="tab_servers">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <tbody>
+                                <tr><th>ID</th><th>Server Name</th><th>Owner</th><th>Memory / Disk</th><th>Status</th><th class="text-right">Manage</th></tr>
+                                <% for (const s of servers) { %>
+                                <tr>
+                                    <td><code>#<%= s.id %></code></td>
+                                    <td><strong><%= s.name %></strong> <small class="text-muted">(<%= s.uuidShort %>)</small></td>
+                                    <td><%= s.owner_username %></td>
+                                    <td><%= s.memory %> MB / <%= s.disk %> MB</td>
+                                    <td>
+                                        <% if (s.status === 'suspended') { %>
+                                            <span class="label label-danger">Suspended</span>
+                                        <% } else { %>
+                                            <span class="label label-success">Active</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="text-right"><a href="/admin/servers/view/<%= s.id %>" class="btn btn-xs btn-primary">View</a></td>
+                                </tr>
+                                <% } %>
+                                <% if (!servers.length) { %>
+                                <tr><td colspan="6" class="text-center text-muted">No servers are currently assigned to this node.</td></tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyTextById(elId, btn) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    navigator.clipboard.writeText(el.textContent || '').then(function() {
+        var orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa fa-check"></i> Copied!';
+        setTimeout(function() { btn.innerHTML = orig; }, 1600);
+    });
+}
+function runHealthCheck() {
+    var cell = document.getElementById('healthStatusCell');
+    var vCell = document.getElementById('daemonVersionCell');
+    if (cell) cell.innerHTML = '<span class="ptero-heartbeat checking"></span> Checking...';
+    fetch('/admin/nodes/<%= node.id %>/status')
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d && d.online) {
+                cell.innerHTML = '<span class="ptero-heartbeat online"></span> Online';
+                if (vCell) vCell.innerHTML = '<code>' + (d.version || 'wings') + '</code>';
+            } else {
+                cell.innerHTML = '<span class="ptero-heartbeat offline"></span> Offline (' + ((d && d.error) || 'Unreachable') + ')';
+            }
+        })
+        .catch(function() {
+            cell.innerHTML = '<span class="ptero-heartbeat offline"></span> Request failed';
+        });
+}
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.location.hash) {
+        var tabLink = document.querySelector('.nav-tabs a[href="' + window.location.hash + '"]');
+        if (tabLink) tabLink.click();
+    }
+    var btn = document.getElementById('btnCheckHealth');
+    if (btn) btn.addEventListener('click', runHealthCheck);
+    <% if (isExternal) { %>
+    runHealthCheck();
+    <% } %>
+});
+</script>
+
+<%- include('partials/footer') %>

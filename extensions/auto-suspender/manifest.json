@@ -1,0 +1,15 @@
+{
+  "id": "auto-suspender",
+  "name": "Auto-Suspender & Renewal Manager",
+  "version": "1.0.0",
+  "category": "admin",
+  "author": "VoidStarkXD & JTG Studio",
+  "description": "Tracks server expiration dates, automatically stops and suspends expired servers every 5 minutes, displays a renewal banner to clients, and includes 1-click +7d/+30d extensions and unsuspend controls.",
+  "backendEntry": "backend.mjs",
+  "frontendJs": "client.js",
+  "frontendCss": "client.css",
+  "adminRoute": "/admin/extensions/auto-suspender",
+  "adminSettingsSchema": [
+    { "key": "default_reason", "label": "Default Suspension Reason", "type": "text", "default": "Server expired — Contact Admin / Renew" }
+  ]
+}
